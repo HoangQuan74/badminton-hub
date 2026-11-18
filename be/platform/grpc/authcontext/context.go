@@ -65,6 +65,13 @@ func (c *Codec) OutgoingContext(ctx context.Context, subject string, payload jso
 }
 
 func (c *Codec) UnaryServerInterceptor() grpc.UnaryServerInterceptor {
+	return UnaryServerInterceptor(c)
+}
+
+// UnaryServerInterceptor accepts an envelope signed by any of the trusted
+// codecs. Each codec pins its own secret, issuer and audience, so handlers
+// must still check the verified issuer before granting caller-specific access.
+func UnaryServerInterceptor(codecs ...*Codec) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, request any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		// Health probes expose no business data and need no user request context.
 		if info.FullMethod == "/grpc.health.v1.Health/Check" {
@@ -76,12 +83,14 @@ func (c *Codec) UnaryServerInterceptor() grpc.UnaryServerInterceptor {
 			return nil, status.Error(codes.Unauthenticated, "authenticated gateway context required")
 		}
 
-		claims, err := signedToken.Parse(values[0], c.secret, c.issuer, c.audience)
-		if err != nil {
-			return nil, status.Error(codes.Unauthenticated, "invalid gateway context")
+		for _, codec := range codecs {
+			claims, err := signedToken.Parse(values[0], codec.secret, codec.issuer, codec.audience)
+			if err == nil {
+				return handler(context.WithValue(ctx, verifiedKey{}, claims), request)
+			}
 		}
 
-		return handler(context.WithValue(ctx, verifiedKey{}, claims), request)
+		return nil, status.Error(codes.Unauthenticated, "invalid gateway context")
 	}
 }
 

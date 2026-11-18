@@ -66,6 +66,51 @@ func TestRequestContextPreservesParentExpiryAndRejectsForgedMetadata(t *testing.
 	}
 }
 
+func TestRequestContextAcceptsAnyTrustedCallerAndKeepsIssuer(t *testing.T) {
+	gateway, err := authcontext.NewCodec(tokenTestSecret, "gateway", "service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	booking, err := authcontext.NewCodec(tokenTestSecret+"-booking", "booking", "service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stranger, err := authcontext.NewCodec(tokenTestSecret+"-stranger", "booking", "service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	interceptor := authcontext.UnaryServerInterceptor(gateway, booking)
+
+	tests := []struct {
+		name       string
+		codec      *authcontext.Codec
+		wantIssuer string
+		wantCode   codes.Code
+	}{
+		{name: "gateway", codec: gateway, wantIssuer: "gateway", wantCode: codes.OK},
+		{name: "booking", codec: booking, wantIssuer: "booking", wantCode: codes.OK},
+		{name: "untrusted secret", codec: stranger, wantCode: codes.Unauthenticated},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx, err := test.codec.OutgoingContext(context.Background(), "caller", nil, time.Time{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			outgoing, _ := metadata.FromOutgoingContext(ctx)
+			issuer := ""
+			_, err = interceptor(metadata.NewIncomingContext(context.Background(), outgoing), nil, &grpc.UnaryServerInfo{FullMethod: "/service/Read"}, func(ctx context.Context, _ any) (any, error) {
+				claims, _ := authcontext.FromContext(ctx)
+				issuer = claims.Issuer
+				return nil, nil
+			})
+			if status.Code(err) != test.wantCode || issuer != test.wantIssuer {
+				t.Fatalf("code=%v issuer=%q", status.Code(err), issuer)
+			}
+		})
+	}
+}
+
 func TestRequestContextUsesBoundedLifetimeAndRejectsMalformedPayload(t *testing.T) {
 	codec, err := authcontext.NewCodec(tokenTestSecret, "gateway", "service")
 	if err != nil {

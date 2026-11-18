@@ -13,6 +13,7 @@ import (
 	httpMiddleware "github.com/kainguyen/badminton-hub/be/platform/http/middleware"
 	"github.com/kainguyen/badminton-hub/be/platform/metrics"
 	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
+	bookingV1 "github.com/kainguyen/badminton-hub/contracts/gen/booking/v1"
 	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
 )
@@ -58,6 +59,28 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 		ContextCodec: contextCodec,
 		Timeout:      dependencies.Config.DependencyTimeout,
 	})
+
+	schedule := handler.ScheduleDependencies{
+		Venues:       identityV1.NewIdentityVenueServiceClient(connection),
+		Schedules:    catalogV2.NewCatalogScheduleServiceClient(catalogConnection),
+		CatalogCodec: contextCodec,
+		JWTSecret:    dependencies.Config.JWTSecret,
+		Timeout:      dependencies.Config.DependencyTimeout,
+	}
+	if dependencies.Config.BookingContextSecret != "" {
+		// Non-blocking: the Gateway serves other routes while Booking is down.
+		bookingConnection, err := grpcClient.Dial(context.Background(), dependencies.Config.BookingGRPCTarget, grpcClient.Options{DialTimeout: dependencies.Config.DependencyTimeout, ServiceIdentity: platformService.UserGateway})
+		if err != nil {
+			return nil, err
+		}
+		bookingCodec, err := authcontext.NewCodec(dependencies.Config.BookingContextSecret, platformService.UserGateway, platformService.Booking)
+		if err != nil {
+			return nil, err
+		}
+		schedule.Blocks = bookingV1.NewBookingBlockServiceClient(bookingConnection)
+		schedule.BookingCodec = bookingCodec
+	}
+	handler.RegisterSchedule(engine, schedule)
 
 	engine.GET("/health", health)
 	engine.GET("/ready", ready)

@@ -104,17 +104,23 @@ versioned gRPC contracts. Services do not expose their internal ports publicly.
 | --- | --- | --- |
 | User/Admin Gateway | Public HTTPS/JSON routing, request IDs, API error envelope, edge auth checks, rate limits | Business tables or business state transitions |
 | Socket Gateway | WSS protocol, connection lifecycle, request IDs, edge auth | Business tables or durable event state |
-| Identity | Users, sessions, credentials, organizations, venues, tenant memberships and venue staff assignments | Court inventory and active reservations |
-| Catalog | Courts, venue images, operating hours and pricing rules | Tenant membership decisions, active reservations and payment state |
+| Identity | Users, sessions, credentials, organizations, venues, tenant memberships and venue staff assignments; its outbox and relay | Court inventory and active reservations |
+| Catalog | Courts, venue images, operating hours, schedule exceptions, pricing rules and price quotes; a read-only venue projection fed by `identity.venue.upserted.v1` | Tenant membership decisions, venue lifecycle, active reservations and payment state |
 | Booking | Holds, bookings, booking transitions, court blocks, idempotency for booking commands, overlap constraints | User passwords, provider credentials, payment settlement |
 | Payment | Payment intents, provider callbacks, payment events, refunds, payouts | Direct writes to booking state |
-| Consumer | Outbox publishing, Kafka consumers, notification commands, Kafka-to-Redis fan-out | Authoritative business state |
+| Consumer | Kafka consumers, notification commands, Kafka-to-Redis fan-out | Authoritative business state; reading another service's outbox table |
 | Cron | Hold expiration and other scheduled commands | Owning a second copy of booking state |
 | Socket | Authenticated connections and local broadcast | Business state and durable event processing |
 
 `court_blocks` belongs with Booking because it occupies the same court timeline
 as an online or walk-in booking. This keeps one PostgreSQL overlap constraint
 for every active reservation.
+
+Each event-producing service publishes its own outbox with a relay running in
+its own process, because the relay must read that service's schema. The
+Consumer process only consumes Kafka. Identity is the first producer
+(`identity.venue.upserted.v1`, consumed by Catalog for venue timezone and
+status); see `docs/tasks/venue-schedule-pricing.md`.
 
 ## Contracts and Communication
 

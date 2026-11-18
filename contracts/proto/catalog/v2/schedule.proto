@@ -1,0 +1,153 @@
+syntax = "proto3";
+
+package badminton.catalog.v2;
+
+option go_package = "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2;catalogv2";
+
+// CatalogScheduleService owns venue operating hours, schedule exceptions,
+// pricing rules and server-side price quotes. Times are venue-local minutes of
+// day (0..1440, multiples of 15); the venue timezone comes from Catalog's
+// projection of identity.venue.upserted.v1. Actor and scope come only from the
+// signed request context.
+service CatalogScheduleService {
+  rpc GetVenueSchedule(GetVenueScheduleRequest) returns (VenueScheduleResponse);
+  rpc GetPublicVenueSchedule(GetVenueScheduleRequest) returns (VenueScheduleResponse);
+  rpc ReplaceOperatingHours(ReplaceOperatingHoursRequest) returns (VenueScheduleResponse);
+  rpc CreateScheduleException(CreateScheduleExceptionRequest) returns (ScheduleExceptionResponse);
+  rpc DeleteScheduleException(DeleteScheduleExceptionRequest) returns (DeleteScheduleExceptionResponse);
+  rpc GetPricingRules(GetPricingRulesRequest) returns (PricingRulesResponse);
+  rpc ReplacePricingRules(ReplacePricingRulesRequest) returns (PricingRulesResponse);
+  rpc QuotePrice(QuotePriceRequest) returns (PriceQuoteResponse);
+  // GetCourtPlacement is for service callers (Booking) that must resolve a
+  // court's venue, tenant, interval and timezone from the owner.
+  rpc GetCourtPlacement(GetCourtPlacementRequest) returns (CourtPlacementResponse);
+}
+
+message GetVenueScheduleRequest { string venue_id = 1; }
+
+message VenueScheduleResponse { VenueSchedule schedule = 1; }
+
+message VenueSchedule {
+  string venue_id = 1;
+  string organization_id = 2;
+  string timezone = 3;
+  int32 hours_version = 4;
+  repeated OperatingDay days = 5;
+  repeated ScheduleException exceptions = 6;
+  string cancellation_policy_code = 7;
+}
+
+message OperatingDay {
+  int32 day_of_week = 1; // 0 = Sunday
+  int32 opens_minute = 2;
+  int32 closes_minute = 3;
+}
+
+message ReplaceOperatingHoursRequest {
+  string venue_id = 1;
+  int32 expected_version = 2;
+  repeated OperatingDay days = 3;
+}
+
+message ScheduleException {
+  string id = 1;
+  string venue_id = 2;
+  string local_date = 3; // YYYY-MM-DD
+  bool is_closed = 4;
+  int32 opens_minute = 5;
+  int32 closes_minute = 6;
+  string reason = 7;
+  string created_at = 8;
+}
+
+message CreateScheduleExceptionRequest {
+  string venue_id = 1;
+  string local_date = 2;
+  bool is_closed = 3;
+  int32 opens_minute = 4;
+  int32 closes_minute = 5;
+  string reason = 6;
+}
+
+message ScheduleExceptionResponse { ScheduleException exception = 1; }
+
+message DeleteScheduleExceptionRequest { string exception_id = 1; }
+
+message DeleteScheduleExceptionResponse {}
+
+message GetPricingRulesRequest { string venue_id = 1; }
+
+message PricingRule {
+  string id = 1;
+  string court_id = 2; // empty = all courts in the venue
+  string day_type = 3; // WEEKDAY or WEEKEND
+  int32 start_minute = 4;
+  int32 end_minute = 5;
+  int64 price_per_hour_vnd = 6;
+  int32 priority = 7;
+}
+
+message UncoveredRange {
+  string court_id = 1;
+  string day_type = 2;
+  int32 start_minute = 3;
+  int32 end_minute = 4;
+}
+
+message PricingRulesResponse {
+  string venue_id = 1;
+  int32 pricing_version = 2;
+  repeated PricingRule rules = 3;
+  repeated UncoveredRange uncovered = 4;
+}
+
+message ReplacePricingRulesRequest {
+  string venue_id = 1;
+  int32 expected_version = 2;
+  repeated PricingRule rules = 3;
+}
+
+message QuotePriceRequest {
+  string court_id = 1;
+  string local_date = 2;
+  int32 start_minute = 3;
+  int32 end_minute = 4;
+  // Required for tenant previews; the court must belong to this venue.
+  // Ignored for Booking callers, which Catalog resolves from the court.
+  string venue_id = 5;
+}
+
+message PriceLine {
+  string rule_id = 1;
+  int32 start_minute = 2;
+  int32 end_minute = 3;
+  int64 price_per_hour_vnd = 4;
+  int64 amount_vnd = 5;
+}
+
+message PriceQuoteResponse {
+  string court_id = 1;
+  string venue_id = 2;
+  string organization_id = 3;
+  string timezone = 4;
+  string local_date = 5;
+  int32 start_minute = 6;
+  int32 end_minute = 7;
+  string starts_at = 8; // RFC 3339 UTC
+  string ends_at = 9;
+  int64 total_vnd = 10;
+  repeated PriceLine lines = 11;
+  int32 pricing_version = 12;
+}
+
+message GetCourtPlacementRequest { string court_id = 1; }
+
+message CourtPlacementResponse {
+  string court_id = 1;
+  string venue_id = 2;
+  string organization_id = 3;
+  string court_status = 4;
+  int32 slot_interval_minutes = 5;
+  string timezone = 6;
+  string venue_status = 7;
+}

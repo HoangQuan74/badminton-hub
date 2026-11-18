@@ -82,7 +82,7 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        for topic in booking.events payment.events notification.commands payout.events; do
+        for topic in identity.events booking.events payment.events notification.commands payout.events; do
           if ! rpk topic describe "$$topic" -X brokers=kafka:9092 >/dev/null 2>&1; then
             rpk topic create "$$topic" --partitions 3 --replicas 1 -X brokers=kafka:9092
           fi
@@ -200,6 +200,8 @@ services:
       IDENTITY_SHUTDOWN_TIMEOUT: 10s
       IDENTITY_DATABASE_PING_TIMEOUT: 5s
       IDENTITY_DEPENDENCY_TIMEOUT: 5s
+      IDENTITY_KAFKA_BROKERS: ${IDENTITY_KAFKA_BROKERS:-kafka:9092}
+      IDENTITY_OUTBOX_POLL_INTERVAL: 1s
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -228,6 +230,9 @@ services:
       CATALOG_DATABASE_URL: ${CATALOG_DATABASE_URL:-postgres://postgres:postgres@postgres:5432/badminton_identity?sslmode=disable}
       CATALOG_SHUTDOWN_TIMEOUT: 10s
       CATALOG_DATABASE_PING_TIMEOUT: 5s
+      CATALOG_BOOKING_CONTEXT_SECRET: ${BOOKING_CATALOG_CONTEXT_SECRET:-local-booking-to-catalog-context-secret-123456}
+      CATALOG_KAFKA_BROKERS: ${CATALOG_KAFKA_BROKERS:-kafka:9092}
+      CATALOG_KAFKA_GROUP_ID: catalog
     depends_on:
       catalog-seed:
         condition: service_completed_successfully
@@ -235,6 +240,45 @@ services:
         condition: service_started
     healthcheck:
       test: ["CMD", "nc", "-z", "localhost", "9094"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+    init: true
+    restart: unless-stopped
+
+  booking-migrate:
+    image: migrate/migrate:v4.19.1
+    volumes:
+      - ../../be/services/booking/internal/storage/postgres/schema/migrations:/migrations:ro
+    command:
+      - -path=/migrations
+      - -database=${BOOKING_DATABASE_URL:-postgres://postgres:postgres@postgres:5432/badminton_identity?sslmode=disable}&x-migrations-table=booking_schema_migrations
+      - up
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  booking:
+    build:
+      context: ../..
+      dockerfile: devops/docker/booking.Dockerfile
+    environment:
+      BOOKING_GRPC_ADDR: :9095
+      BOOKING_DATABASE_URL: ${BOOKING_DATABASE_URL:-postgres://postgres:postgres@postgres:5432/badminton_identity?sslmode=disable}
+      BOOKING_GATEWAY_CONTEXT_SECRET: ${BOOKING_GATEWAY_CONTEXT_SECRET:-local-gateway-to-booking-context-secret-123456}
+      BOOKING_CATALOG_CONTEXT_SECRET: ${BOOKING_CATALOG_CONTEXT_SECRET:-local-booking-to-catalog-context-secret-123456}
+      BOOKING_CATALOG_GRPC_TARGET: ${BOOKING_CATALOG_GRPC_TARGET:-catalog:9094}
+      BOOKING_SHUTDOWN_TIMEOUT: 10s
+      BOOKING_DEPENDENCY_TIMEOUT: 3s
+    depends_on:
+      booking-migrate:
+        condition: service_completed_successfully
+      catalog:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9095"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -253,6 +297,8 @@ services:
       USER_GATEWAY_CATALOG_CONTEXT_SECRET: ${CATALOG_GATEWAY_CONTEXT_SECRET:-local-catalog-context-secret-distinct-from-user-jwt-123456}
       USER_GATEWAY_IDENTITY_GRPC_TARGET: ${USER_GATEWAY_IDENTITY_GRPC_TARGET:-identity:9091}
       USER_GATEWAY_CATALOG_GRPC_TARGET: ${USER_GATEWAY_CATALOG_GRPC_TARGET:-catalog:9094}
+      USER_GATEWAY_BOOKING_CONTEXT_SECRET: ${BOOKING_GATEWAY_CONTEXT_SECRET:-local-gateway-to-booking-context-secret-123456}
+      USER_GATEWAY_BOOKING_GRPC_TARGET: ${USER_GATEWAY_BOOKING_GRPC_TARGET:-booking:9095}
       USER_GATEWAY_SHUTDOWN_TIMEOUT: 10s
       USER_GATEWAY_DEPENDENCY_TIMEOUT: 5s
       USER_GATEWAY_CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:3000,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175}
@@ -263,6 +309,8 @@ services:
       identity:
         condition: service_healthy
       catalog:
+        condition: service_healthy
+      booking:
         condition: service_healthy
       postgres:
         condition: service_healthy

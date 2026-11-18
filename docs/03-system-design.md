@@ -44,14 +44,13 @@ Domain services
   `- Payment: intents, callbacks, refunds, payouts
           |- Each stateful service owns a logical PostgreSQL boundary
           |- Each service owns its own Redis endpoint when needed
-          `- Each event-producing service owns its own outbox
+          `- Each event-producing service owns its own outbox and relay
                  |
                  v
                Kafka
                  |
                  v
 Go Consumer
-  |- Outbox publishing
   |- Notification processing
   |- Kafka to Redis realtime dispatch
   `- Payment-event processing
@@ -155,7 +154,7 @@ Payment callback deduplication uses the provider event ID and transaction refere
 
 ## Reliable Events
 
-Booking state and outbox event are committed in one database transaction. The Consumer publishes pending outbox rows to Kafka. Business consumers are at-least-once and idempotent. The realtime dispatcher republishes selected events to Redis Pub/Sub, and every Socket instance receives them for local fan-out.
+Booking state and outbox event are committed in one database transaction. Each producing service's own relay publishes its pending outbox rows to Kafka; the Consumer never reads another service's schema. Business consumers are at-least-once and idempotent. The realtime dispatcher republishes selected events to Redis Pub/Sub, and every Socket instance receives them for local fan-out.
 
 Consumer replicas scale with Kafka partitions and consumer groups. Cron is a separate deployment, starts with one replica, and protects each scheduled job with a PostgreSQL advisory lock and idempotent state transitions so an accidental second replica cannot duplicate work.
 

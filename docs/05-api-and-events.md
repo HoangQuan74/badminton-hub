@@ -101,13 +101,39 @@ POST  /api/v1/owner/venues
 PATCH /api/v1/owner/venues/{venue_id}
 POST  /api/v1/owner/venues/{venue_id}/courts
 PATCH /api/v1/owner/courts/{court_id}
-PUT   /api/v1/owner/venues/{venue_id}/operating-hours
-POST  /api/v1/owner/venues/{venue_id}/pricing-rules
-POST  /api/v1/owner/courts/{court_id}/blocks
 GET   /api/v1/owner/venues/{venue_id}/bookings
 POST  /api/v1/owner/venues/{venue_id}/walk-in-bookings
 POST  /api/v1/owner/bookings/{booking_id}/check-in
 ```
+
+The implemented User Gateway uses the `/api/v1/tenant` prefix for owner and
+staff routes; `contracts/openapi/user-gateway.yaml` is authoritative.
+
+### Schedule, pricing and court blocks
+
+Details and decisions: `docs/tasks/venue-schedule-pricing.md`. Times are
+venue-local (`"HH:MM"`, `date`); the server converts them with the venue
+timezone. Full-set `PUT` requests carry `version` and return
+`409 VERSION_CONFLICT` when stale.
+
+```text
+GET    /api/v1/tenant/venues/{venue_id}/operating-hours            staff of venue
+PUT    /api/v1/tenant/venues/{venue_id}/operating-hours            owner
+POST   /api/v1/tenant/venues/{venue_id}/operating-hour-exceptions  owner
+DELETE /api/v1/tenant/operating-hour-exceptions/{exception_id}     owner
+GET    /api/v1/tenant/venues/{venue_id}/pricing-rules              staff of venue
+PUT    /api/v1/tenant/venues/{venue_id}/pricing-rules              owner
+POST   /api/v1/tenant/venues/{venue_id}/price-quotes               staff of venue
+GET    /api/v1/tenant/venues/{venue_id}/court-blocks?date=         staff of venue
+POST   /api/v1/tenant/courts/{court_id}/blocks                     owner or venue staff; Idempotency-Key required
+DELETE /api/v1/tenant/court-blocks/{block_id}                      owner or venue staff
+GET    /api/v1/venues/{venue_id}/operating-hours                   public; includes cancellation policy DEFAULT_V1
+```
+
+Error codes: `INVALID_OPERATING_HOURS`, `EXCEPTION_DATE_EXISTS`,
+`PRICING_RULE_CONFLICT`, `PRICE_NOT_CONFIGURED`, `OUTSIDE_OPERATING_HOURS`,
+`INVALID_SLOT_ALIGNMENT`, `VERSION_CONFLICT`, `VENUE_NOT_SYNCED` (retryable),
+`COURT_TIME_UNAVAILABLE`, `IDEMPOTENCY_KEY_REUSED`.
 
 ## Platform Admin
 
@@ -152,6 +178,10 @@ Event envelope:
 
 Events:
 
+- `identity.venue.upserted.v1` (topic `identity.events`, key `venue_id`):
+  payload `venue_id`, `organization_id`, `timezone`, `status`, `version`.
+  Consumers apply it last-write-wins by `version`. Schema:
+  `contracts/events/identity.venue.upserted.v1.json`.
 - `booking.hold_created.v1`
 - `booking.hold_expired.v1`
 - `booking.confirmed.v1`

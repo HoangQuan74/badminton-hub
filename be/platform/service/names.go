@@ -4,6 +4,7 @@ package service
 const (
 	Identity      = "identity"
 	Catalog       = "catalog"
+	Booking       = "booking"
 	UserGateway   = "user-gateway"
 	AdminGateway  = "admin-gateway"
 	SocketGateway = "socket-gateway"

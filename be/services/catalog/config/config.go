@@ -19,6 +19,12 @@ type Config struct {
 	DatabaseURL          string        `env:"CATALOG_DATABASE_URL,required"`
 	ShutdownTimeout      time.Duration `env:"CATALOG_SHUTDOWN_TIMEOUT" envDefault:"10s"`
 	DatabasePingTimeout  time.Duration `env:"CATALOG_DATABASE_PING_TIMEOUT" envDefault:"5s"`
+	// Optional: Booking signs its own context for GetCourtPlacement/QuotePrice.
+	BookingContextSecret string `env:"CATALOG_BOOKING_CONTEXT_SECRET"`
+	// Empty brokers disable the venue projection consumer.
+	KafkaBrokers  []string `env:"CATALOG_KAFKA_BROKERS" envSeparator:","`
+	KafkaClientID string   `env:"CATALOG_KAFKA_CLIENT_ID" envDefault:"badminton-hub-catalog"`
+	KafkaGroupID  string   `env:"CATALOG_KAFKA_GROUP_ID" envDefault:"catalog"`
 }
 
 func Load() (Config, error) {
@@ -31,6 +37,9 @@ func Load() (Config, error) {
 	}
 	if len(cfg.GatewayContextSecret) < 32 {
 		return Config{}, catalogException.ErrGatewayContextSecretTooShort
+	}
+	if cfg.BookingContextSecret != "" && (len(cfg.BookingContextSecret) < 32 || cfg.BookingContextSecret == cfg.GatewayContextSecret) {
+		return Config{}, catalogException.ErrBookingContextSecretInvalid
 	}
 	return cfg, nil
 }

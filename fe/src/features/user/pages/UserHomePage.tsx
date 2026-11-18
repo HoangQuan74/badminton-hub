@@ -6,6 +6,7 @@ import { authApi } from '@/features/auth/auth.api'
 import { tokenStorage } from '@/features/auth/auth.storage'
 import { useAuthStore } from '@/features/auth/auth.store'
 import { catalogApi } from '@/features/catalog/catalog.api'
+import { PublicVenueHours } from '@/features/schedule/components/PublicVenueHours'
 import { queryClient } from '@/lib/query-client'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { useI18n } from '@/lib/use-i18n'
@@ -63,7 +64,7 @@ export function UserHomePage() {
             {venuesQuery.data?.map((venue, index) => (
               <article className="venue-card" key={venue.name}>
                 <div className={`venue-visual ${index % 2 === 0 ? 'lime' : 'blue'}`}><span className="court-lines" aria-hidden="true" /><span className="venue-badge">{t('user.courtsCount', { count: venue.courts.length })}</span><span className="venue-number">0{index + 1}</span></div>
-                <div className="venue-info"><div className="venue-topline"><h3>{venue.name}</h3></div><p><MapPin size={15} /> {venue.address}</p><div className="venue-footer"><span>{t('user.activeCourts')} <strong>{venue.courts.length}</strong></span><button type="button" aria-label={t('user.viewVenue', { name: venue.name })}><ChevronRight size={18} /></button></div><div className="court-list">{venue.courts.map((court) => <span className="court-chip" key={court.id}>{court.name}</span>)}</div></div>
+                <div className="venue-info"><div className="venue-topline"><h3>{venue.name}</h3></div><p><MapPin size={15} /> {venue.address}</p><div className="venue-footer"><span>{t('user.activeCourts')} <strong>{venue.courts.length}</strong></span><button type="button" aria-label={t('user.viewVenue', { name: venue.name })}><ChevronRight size={18} /></button></div><div className="court-list">{venue.courts.map((court) => <span className="court-chip" key={court.id}>{court.name}</span>)}</div><PublicVenueHours venueId={venue.id} /></div>
               </article>
             ))}
           </div>

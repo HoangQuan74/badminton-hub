@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package badminton.booking.v1;
+
+option go_package = "github.com/kainguyen/badminton-hub/contracts/gen/booking/v1;bookingv1";
+
+// BookingBlockService owns court blocks on the shared court timeline
+// (booking.court_occupancies). Booking resolves the court's venue and tenant
+// from Catalog; callers never supply them. Times are venue-local.
+service BookingBlockService {
+  rpc ListCourtBlocks(ListCourtBlocksRequest) returns (ListCourtBlocksResponse);
+  rpc CreateCourtBlock(CreateCourtBlockRequest) returns (CourtBlockResponse);
+  rpc ReleaseCourtBlock(ReleaseCourtBlockRequest) returns (CourtBlockResponse);
+}
+
+message ListCourtBlocksRequest {
+  string venue_id = 1;
+  string local_date = 2; // YYYY-MM-DD in the venue timezone
+}
+
+message ListCourtBlocksResponse { repeated CourtBlock items = 1; }
+
+message CreateCourtBlockRequest {
+  string court_id = 1;
+  string local_date = 2;
+  int32 start_minute = 3;
+  int32 end_minute = 4;
+  string reason = 5; // MAINTENANCE, PRIVATE_USE or OTHER
+  string note = 6;
+  string idempotency_key = 7;
+}
+
+message ReleaseCourtBlockRequest { string block_id = 1; }
+
+message CourtBlockResponse { CourtBlock block = 1; }
+
+message CourtBlock {
+  string id = 1;
+  string court_id = 2;
+  string venue_id = 3;
+  string organization_id = 4;
+  string starts_at = 5; // RFC 3339 UTC
+  string ends_at = 6;
+  string local_date = 7;
+  int32 start_minute = 8;
+  int32 end_minute = 9;
+  string reason = 10;
+  string note = 11;
+  bool active = 12;
+  string created_by = 13;
+  string created_at = 14;
+  string released_at = 15;
+}
+
+// Conflict detail attached to ALREADY_EXISTS errors as a status detail.
+message CourtTimeConflict {
+  repeated TimeRange ranges = 1;
+}
+
+message TimeRange {
+  string kind = 1; // BLOCK or BOOKING
+  string starts_at = 2;
+  string ends_at = 3;
+}

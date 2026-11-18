@@ -52,8 +52,10 @@ docker compose --env-file .env -f docker/compose.yml up --build -d identity
 ```
 
 Catalog starts automatically with the complete stack. Identity owns tenants,
-venues and staff access; Catalog owns courts and venue images and listens on
-the internal gRPC address `catalog:9094`.
+venues and staff access; Catalog owns courts, venue images, opening hours and
+pricing and listens on the internal gRPC address `catalog:9094`. Booking owns
+court blocks (later holds and bookings) on `booking:9095`; `booking-migrate`
+runs its migrations first.
 
 Start Identity and the Socket service together:
 
@@ -201,6 +203,35 @@ grants take effect after refresh/expiry; FE refreshes after venue create/archive
 Public visibility is checked with Identity on each public request. The current
 HS256 credential setup and future asymmetric/TLS rollout are described in
 `docs/tasks/service-communication.md`. No production rollout is implied here.
+
+### Schedule, pricing and court blocks
+
+Design and decisions: `docs/tasks/venue-schedule-pricing.md`.
+
+- **Venue events.** Identity writes `identity.venue.upserted.v1` to
+  `identity.outbox_events` from a trigger on every venue write and relays it to
+  the `identity.events` topic when `IDENTITY_KAFKA_BROKERS` is set. Catalog
+  consumes it (`CATALOG_KAFKA_BROKERS`, group `CATALOG_KAFKA_GROUP_ID`) into
+  `catalog.venue_schedules`. Without Kafka the events stay pending and
+  schedule/pricing APIs answer `409 VENUE_NOT_SYNCED`. Identity migration
+  `000006` enqueues one event per existing venue. Monitor the unpublished
+  outbox count/age and the `catalog` consumer lag.
+- **Trust keys** (distinct, at least 32 characters each):
+  `USER_GATEWAY_BOOKING_CONTEXT_SECRET` = `BOOKING_GATEWAY_CONTEXT_SECRET`
+  (Gateway to Booking) and `BOOKING_CATALOG_CONTEXT_SECRET` =
+  `CATALOG_BOOKING_CONTEXT_SECRET` (Booking to Catalog). Catalog accepts the
+  Booking context only for service RPCs, never as a tenant user. Without the
+  Gateway key, court-block routes answer `503 DEPENDENCY_UNAVAILABLE`.
+- **Database.** Booking migration `000001` runs `CREATE EXTENSION btree_gist`.
+  Where the migration role cannot create extensions, create it once with a
+  privileged role before deploying. The `x-migrations-table` suffix keeps each
+  service's migration history separate in a co-located database.
+- **End-to-end check** without Docker, against any disposable PostgreSQL 17:
+
+  ```bash
+  E2E_POSTGRES_URL='postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable' \
+    be/tests/e2e/booking/court_blocks.sh
+  ```
 
 ### Local fixtures and storage
 

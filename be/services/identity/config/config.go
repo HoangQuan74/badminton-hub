@@ -18,6 +18,11 @@ type Config struct {
 	ShutdownTimeout     time.Duration `env:"IDENTITY_SHUTDOWN_TIMEOUT" envDefault:"10s"`
 	DatabasePingTimeout time.Duration `env:"IDENTITY_DATABASE_PING_TIMEOUT" envDefault:"5s"`
 	DependencyTimeout   time.Duration `env:"IDENTITY_DEPENDENCY_TIMEOUT" envDefault:"5s"`
+	// Empty brokers disable the relay; events stay pending in the outbox.
+	KafkaBrokers       []string      `env:"IDENTITY_KAFKA_BROKERS" envSeparator:","`
+	KafkaClientID      string        `env:"IDENTITY_KAFKA_CLIENT_ID" envDefault:"badminton-hub-identity"`
+	OutboxPollInterval time.Duration `env:"IDENTITY_OUTBOX_POLL_INTERVAL" envDefault:"1s"`
+	OutboxBatchSize    int32         `env:"IDENTITY_OUTBOX_BATCH_SIZE" envDefault:"100"`
 }
 
 func Load() (Config, error) {

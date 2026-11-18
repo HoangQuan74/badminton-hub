@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://badmintonhub.local/contracts/events/identity.venue.upserted.v1.json",
+  "title": "identity.venue.upserted.v1 payload",
+  "description": "Published on topic identity.events with key venue_id inside envelope.v1. Consumers apply it last-write-wins by version.",
+  "type": "object",
+  "required": ["venue_id", "organization_id", "timezone", "status", "version"],
+  "properties": {
+    "venue_id": {"type": "string", "format": "uuid"},
+    "organization_id": {"type": "string", "format": "uuid"},
+    "timezone": {"type": "string", "minLength": 1, "description": "IANA timezone name"},
+    "status": {"type": "string", "enum": ["DRAFT", "PENDING_APPROVAL", "PUBLISHED", "SUSPENDED", "ARCHIVED"]},
+    "version": {"type": "integer", "minimum": 1}
+  },
+  "additionalProperties": true
+}

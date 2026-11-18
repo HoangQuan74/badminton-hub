@@ -48,7 +48,10 @@
 - `address`
 - `latitude`, `longitude`
 - `status`
-- `cancellation_policy_id`
+- `version`: increases on every write; carried by `identity.venue.upserted.v1`
+
+MVP has no per-venue cancellation policy. Booking applies the fixed `DEFAULT_V1`
+policy and stores its code and financial breakdown on the booking.
 
 ### courts
 
@@ -59,36 +62,67 @@
 - `status`
 - `slot_interval_minutes`
 
-### operating_hours
+### venue_schedules (Catalog)
 
-- `id`
+Catalog's projection of the Identity venue plus schedule/pricing versions. The
+Catalog consumer writes the projection fields from `identity.venue.upserted.v1`;
+APIs never write them.
+
+- `venue_id` (PK), `organization_id`, `timezone`, `venue_status`
+- `venue_version`: last applied Identity venue version (last-write-wins)
+- `hours_version`, `pricing_version`: optimistic-lock versions for full-set replacement
+
+### operating_hours (Catalog)
+
 - `venue_id`
-- `day_of_week`
-- `opens_at`
-- `closes_at`
-- unique `(venue_id, day_of_week)`
+- `day_of_week` (0 = Sunday)
+- `opens_minute`, `closes_minute`: venue-local minutes of day, multiples of 15,
+  `opens < closes <= 1440`; no overnight ranges in MVP
+- primary key `(venue_id, day_of_week)`; a missing day is closed
 
-### pricing_rules
+### operating_hour_exceptions (Catalog)
+
+- `id`, `venue_id`, `local_date`
+- `is_closed`, or replacement `opens_minute`/`closes_minute`
+- `reason`, `created_by`
+- unique `(venue_id, local_date)`
+
+### pricing_rules (Catalog)
 
 - `id`
 - `organization_id`
 - `venue_id`
-- optional `court_id`
-- `day_type`
-- `start_time`, `end_time`
+- optional `court_id` (court-specific rules win over venue-wide rules)
+- `day_type`: `WEEKDAY` or `WEEKEND`
+- `start_minute`, `end_minute`
 - `price_per_hour_vnd`
-- `priority`
-- `effective_from`, optional `effective_to`
+- `priority` (peak-hour rules use a higher priority)
+- `effective_from`/`effective_to` are deferred; bookings snapshot prices
 
-### court_blocks
+### court_occupancies (Booking)
 
-- `id`
-- `organization_id`
-- `venue_id`
-- `court_id`
-- `starts_at`, `ends_at`
-- `reason`
-- `created_by`
+The single court timeline shared by blocks and bookings.
+
+- `id`, `organization_id`, `venue_id`, `court_id`
+- `kind`: `BLOCK` or `BOOKING`
+- `period`: `tstzrange` `[starts_at, ends_at)`
+- `active`
+- `EXCLUDE USING gist (court_id WITH =, period WITH &&) WHERE (active)`
+
+### court_blocks (Booking)
+
+- `id` (references `court_occupancies.id`)
+- `reason`: `MAINTENANCE`, `PRIVATE_USE` or `OTHER`; `note`
+- `created_by`, `created_at`
+- optional `released_by`, `released_at` (blocks are released, never hard-deleted)
+
+### outbox_events (per event-producing service)
+
+- `id`, `event_type`, `aggregate_id`, optional `organization_id`
+- `payload` JSONB (full event envelope)
+- `occurred_at`, optional `published_at`, `attempts`, `last_error`
+- Written in the same transaction as the business change; published by the
+  owning service's relay.
 
 ### bookings
 
@@ -213,5 +247,5 @@
 - `starts_at < ends_at` for bookings and blocks.
 - Non-negative monetary values.
 - Valid booking-state transitions enforced by application logic and tested.
-- PostgreSQL exclusion constraint prevents overlapping active reservations for the same court.
+- PostgreSQL exclusion constraint on `booking.court_occupancies` prevents overlapping active blocks and bookings for the same court.
 - Tenant repository methods require organization context for owner/staff operations.

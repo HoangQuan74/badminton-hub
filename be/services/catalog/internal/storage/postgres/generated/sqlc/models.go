@@ -26,6 +26,25 @@ type CatalogIdentityCutoverState struct {
 	VerifiedAt pgtype.Timestamptz
 }
 
+type CatalogOperatingHour struct {
+	VenueID      uuid.UUID
+	DayOfWeek    int16
+	OpensMinute  int16
+	ClosesMinute int16
+}
+
+type CatalogOperatingHourException struct {
+	ID           uuid.UUID
+	VenueID      uuid.UUID
+	LocalDate    pgtype.Date
+	IsClosed     bool
+	OpensMinute  pgtype.Int2
+	ClosesMinute pgtype.Int2
+	Reason       string
+	CreatedBy    uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+}
+
 type CatalogOrganization struct {
 	ID        uuid.UUID
 	Name      string
@@ -41,6 +60,19 @@ type CatalogOrganizationMember struct {
 	Role           string
 	Status         string
 	CreatedAt      pgtype.Timestamptz
+}
+
+type CatalogPricingRule struct {
+	ID              uuid.UUID
+	VenueID         uuid.UUID
+	OrganizationID  uuid.UUID
+	CourtID         pgtype.UUID
+	DayType         string
+	StartMinute     int16
+	EndMinute       int16
+	PricePerHourVnd int64
+	Priority        int16
+	CreatedAt       pgtype.Timestamptz
 }
 
 type CatalogVenue struct {
@@ -62,4 +94,17 @@ type CatalogVenueImage struct {
 	ContentType string
 	SizeBytes   int32
 	CreatedAt   pgtype.Timestamptz
+}
+
+type CatalogVenueSchedule struct {
+	VenueID           uuid.UUID
+	OrganizationID    uuid.UUID
+	Timezone          string
+	VenueStatus       string
+	VenueVersion      int64
+	HoursVersion      int32
+	PricingVersion    int32
+	ScheduleUpdatedBy pgtype.UUID
+	SyncedAt          pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
 }

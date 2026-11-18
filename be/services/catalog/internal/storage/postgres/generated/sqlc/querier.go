@@ -12,15 +12,33 @@ import (
 
 type Querier interface {
 	ArchiveCourt(ctx context.Context, arg ArchiveCourtParams) (ArchiveCourtRow, error)
+	BumpHoursVersion(ctx context.Context, arg BumpHoursVersionParams) (int64, error)
+	BumpPricingVersion(ctx context.Context, arg BumpPricingVersionParams) (int64, error)
 	CreateCourt(ctx context.Context, arg CreateCourtParams) (CreateCourtRow, error)
+	CreateScheduleException(ctx context.Context, arg CreateScheduleExceptionParams) (CreateScheduleExceptionRow, error)
 	CreateVenueImage(ctx context.Context, arg CreateVenueImageParams) (CatalogVenueImage, error)
+	DeleteOperatingHours(ctx context.Context, venueID uuid.UUID) error
+	DeletePricingRules(ctx context.Context, venueID uuid.UUID) error
+	DeleteScheduleException(ctx context.Context, arg DeleteScheduleExceptionParams) (int64, error)
 	GetCourt(ctx context.Context, id uuid.UUID) (GetCourtRow, error)
+	GetScheduleException(ctx context.Context, id uuid.UUID) (GetScheduleExceptionRow, error)
+	GetScheduleExceptionForDate(ctx context.Context, arg GetScheduleExceptionForDateParams) (GetScheduleExceptionForDateRow, error)
 	GetVenueImage(ctx context.Context, id uuid.UUID) (CatalogVenueImage, error)
+	GetVenueSchedule(ctx context.Context, venueID uuid.UUID) (GetVenueScheduleRow, error)
+	GetVenueScheduleForUpdate(ctx context.Context, venueID uuid.UUID) (GetVenueScheduleForUpdateRow, error)
 	IdentityCutoverReady(ctx context.Context) (bool, error)
+	InsertOperatingHour(ctx context.Context, arg InsertOperatingHourParams) error
+	InsertPricingRule(ctx context.Context, arg InsertPricingRuleParams) error
 	// The domain verifies tenant/venue scope from authenticated claims before these queries.
 	ListCourtsByVenue(ctx context.Context, arg ListCourtsByVenueParams) ([]ListCourtsByVenueRow, error)
+	ListOperatingHours(ctx context.Context, venueID uuid.UUID) ([]ListOperatingHoursRow, error)
+	ListPricingRules(ctx context.Context, venueID uuid.UUID) ([]ListPricingRulesRow, error)
+	ListScheduleExceptions(ctx context.Context, arg ListScheduleExceptionsParams) ([]ListScheduleExceptionsRow, error)
 	ListVenueImages(ctx context.Context, venueID uuid.UUID) ([]CatalogVenueImage, error)
 	UpdateCourt(ctx context.Context, arg UpdateCourtParams) (UpdateCourtRow, error)
+	// The domain verifies venue scope from authenticated claims before these queries.
+	// Last-write-wins by Identity venue version; duplicates and stale events are no-ops.
+	UpsertVenueProjection(ctx context.Context, arg UpsertVenueProjectionParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

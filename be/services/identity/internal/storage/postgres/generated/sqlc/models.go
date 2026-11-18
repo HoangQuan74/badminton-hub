@@ -44,6 +44,20 @@ type IdentityOrganizationMember struct {
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
+type IdentityOutboxEvent struct {
+	ID             uuid.UUID          `json:"id"`
+	EventType      string             `json:"event_type"`
+	Topic          string             `json:"topic"`
+	MessageKey     string             `json:"message_key"`
+	AggregateID    uuid.UUID          `json:"aggregate_id"`
+	OrganizationID pgtype.UUID        `json:"organization_id"`
+	Payload        []byte             `json:"payload"`
+	OccurredAt     pgtype.Timestamptz `json:"occurred_at"`
+	PublishedAt    pgtype.Timestamptz `json:"published_at"`
+	Attempts       int32              `json:"attempts"`
+	LastError      pgtype.Text        `json:"last_error"`
+}
+
 type IdentityPermission struct {
 	ID          uuid.UUID          `json:"id"`
 	Module      string             `json:"module"`
@@ -107,6 +121,7 @@ type IdentityVenue struct {
 	Status         string             `json:"status"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	Version        int64              `json:"version"`
 }
 
 type IdentityVenueStaff struct {

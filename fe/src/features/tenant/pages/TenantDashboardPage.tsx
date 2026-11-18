@@ -133,6 +133,7 @@ export function TenantDashboardPage() {
             {venuesQuery.data.map((venue) => <option key={venue.id} value={venue.id}>{venue.name} · {venue.status}</option>)}
           </select>
           {selectedVenue && <p className="panel-muted">{selectedVenue.address}</p>}
+          {selectedVenue && <Link className="panel-link" to={`/venues/${selectedVenue.id}/settings`}><Settings2 size={16} /> {t('schedule.open')}</Link>}
           {canManageCourts && <form className="court-form" onSubmit={(event) => { event.preventDefault(); saveCourt.mutate() }}>
             <label className="field-label" htmlFor="court-name">{editingCourtId ? t('portal.editCourt') : t('portal.addCourt')}</label>
             <div className="court-form-row">
@@ -175,7 +176,7 @@ export function TenantDashboardPage() {
       </section>
 
       <section className="portal-panel two-column-panels" id="bookings">
-        <div><p className="eyebrow">{t('portal.operations')}</p><h2>{t('portal.schedule')}</h2><p className="panel-muted">{t('portal.scheduleDescription')}</p><Link className="panel-link" to="/#bookings">{t('portal.openSchedule')} <ChevronRight size={16} /></Link></div>
+        <div><p className="eyebrow">{t('portal.operations')}</p><h2>{t('portal.schedule')}</h2><p className="panel-muted">{t('portal.scheduleDescription')}</p>{selectedVenue ? <Link className="panel-link" to={`/venues/${selectedVenue.id}/settings?tab=blocks`}>{t('portal.openSchedule')} <ChevronRight size={16} /></Link> : <span className="panel-muted">{t('portal.noVenues')}</span>}</div>
         <div><p className="eyebrow">{t('portal.access')}</p><h2>{t('portal.staff')}</h2><p className="panel-muted">{t('member.description')}</p><a className="panel-link" href="#staff-management">{t('member.title')} <ChevronRight size={16} /></a></div>
       </section>
 

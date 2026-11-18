@@ -12,6 +12,12 @@ tags:
     description: Current user profile.
   - name: Tenant
     description: Tenant CRUD through Identity, including creation by authenticated customers.
+  - name: Schedule
+    description: Venue operating hours and date exceptions owned by Catalog.
+  - name: Pricing
+    description: Venue pricing rules and server-side price quotes owned by Catalog.
+  - name: CourtBlock
+    description: Court maintenance and private-use blocks owned by Booking.
 paths:
   /api/v1/tenant:
     post:
@@ -625,6 +631,209 @@ paths:
         - {$ref: '#/components/parameters/CourtId'}
       responses:
         '204': {description: Court archived.}
+  /api/v1/tenant/venues/{venue_id}/operating-hours:
+    get:
+      operationId: getTenantOperatingHours
+      tags: [Schedule]
+      x-implementation-status: implemented
+      parameters: [{$ref: '#/components/parameters/VenueId'}]
+      responses:
+        '200':
+          description: Weekly hours, exceptions and version. Any staff of the venue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VenueScheduleResponse'}
+        '403': {description: No access to the venue.}
+        '409':
+          description: VENUE_NOT_SYNCED; Catalog has not received the venue yet. Retryable.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    put:
+      operationId: replaceTenantOperatingHours
+      tags: [Schedule]
+      x-implementation-status: implemented
+      description: Replace the full weekly hours. Owner only. Days not listed are closed.
+      parameters: [{$ref: '#/components/parameters/VenueId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplaceOperatingHoursRequest'}
+      responses:
+        '200':
+          description: Hours saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VenueScheduleResponse'}
+        '400':
+          description: INVALID_OPERATING_HOURS.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+        '403': {description: Owner role required.}
+        '409':
+          description: VERSION_CONFLICT or VENUE_NOT_SYNCED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  /api/v1/tenant/venues/{venue_id}/operating-hour-exceptions:
+    post:
+      operationId: createTenantScheduleException
+      tags: [Schedule]
+      x-implementation-status: implemented
+      description: Close the venue or replace its hours on one local date. Owner only.
+      parameters: [{$ref: '#/components/parameters/VenueId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScheduleExceptionRequest'}
+      responses:
+        '201':
+          description: Exception created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScheduleExceptionResponse'}
+        '400': {description: INVALID_OPERATING_HOURS or past date.}
+        '409': {description: EXCEPTION_DATE_EXISTS or VENUE_NOT_SYNCED.}
+  /api/v1/tenant/operating-hour-exceptions/{exception_id}:
+    delete:
+      operationId: deleteTenantScheduleException
+      tags: [Schedule]
+      x-implementation-status: implemented
+      parameters: [{$ref: '#/components/parameters/ExceptionId'}]
+      responses:
+        '204': {description: Exception deleted.}
+        '404': {description: Exception not found or not accessible.}
+  /api/v1/tenant/venues/{venue_id}/pricing-rules:
+    get:
+      operationId: getTenantPricingRules
+      tags: [Pricing]
+      x-implementation-status: implemented
+      parameters: [{$ref: '#/components/parameters/VenueId'}]
+      responses:
+        '200':
+          description: Rule set, version and open ranges that have no price.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PricingRulesResponse'}
+    put:
+      operationId: replaceTenantPricingRules
+      tags: [Pricing]
+      x-implementation-status: implemented
+      description: Replace the full rule set atomically. Owner only.
+      parameters: [{$ref: '#/components/parameters/VenueId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplacePricingRulesRequest'}
+      responses:
+        '200':
+          description: Rules saved; `uncovered` lists open ranges without a price.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PricingRulesResponse'}
+        '400':
+          description: PRICING_RULE_CONFLICT or invalid rule.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+        '409': {description: VERSION_CONFLICT or VENUE_NOT_SYNCED.}
+  /api/v1/tenant/venues/{venue_id}/price-quotes:
+    post:
+      operationId: quoteTenantPrice
+      tags: [Pricing]
+      x-implementation-status: implemented
+      description: Preview the server-calculated price. Creates nothing.
+      parameters: [{$ref: '#/components/parameters/VenueId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PriceQuoteRequest'}
+      responses:
+        '200':
+          description: Quote with per-rule lines.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PriceQuoteResponse'}
+        '422':
+          description: PRICE_NOT_CONFIGURED, OUTSIDE_OPERATING_HOURS or INVALID_SLOT_ALIGNMENT.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  /api/v1/tenant/venues/{venue_id}/court-blocks:
+    get:
+      operationId: listTenantCourtBlocks
+      tags: [CourtBlock]
+      x-implementation-status: implemented
+      parameters:
+        - {$ref: '#/components/parameters/VenueId'}
+        - {name: date, in: query, required: true, schema: {type: string, format: date}, description: Venue-local date.}
+      responses:
+        '200':
+          description: Active and released blocks on that date.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CourtBlockListResponse'}
+  /api/v1/tenant/courts/{court_id}/blocks:
+    post:
+      operationId: createTenantCourtBlock
+      tags: [CourtBlock]
+      x-implementation-status: implemented
+      description: Block a court. Owner or staff of the venue. Repeating the same Idempotency-Key returns the first result.
+      parameters:
+        - {$ref: '#/components/parameters/CourtId'}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 8, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CourtBlockRequest'}
+      responses:
+        '201':
+          description: Block created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CourtBlockResponse'}
+        '400': {description: Invalid range, past time or misaligned slot.}
+        '409':
+          description: COURT_TIME_UNAVAILABLE; `error.details.conflicts` lists overlapping ranges.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+        '422': {description: IDEMPOTENCY_KEY_REUSED with a different body.}
+        '503': {description: DEPENDENCY_UNAVAILABLE; Catalog could not resolve the court.}
+  /api/v1/tenant/court-blocks/{block_id}:
+    delete:
+      operationId: releaseTenantCourtBlock
+      tags: [CourtBlock]
+      x-implementation-status: implemented
+      parameters: [{$ref: '#/components/parameters/BlockId'}]
+      responses:
+        '200':
+          description: Block released.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CourtBlockResponse'}
+        '404': {description: Block not found or not accessible.}
+        '409': {description: Block already released.}
+  /api/v1/venues/{venue_id}/operating-hours:
+    get:
+      operationId: getPublicOperatingHours
+      tags: [Schedule]
+      x-implementation-status: implemented
+      security: []
+      parameters: [{$ref: '#/components/parameters/VenueId'}]
+      responses:
+        '200':
+          description: Public hours, exceptions and cancellation policy DEFAULT_V1.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VenueScheduleResponse'}
+        '404': {description: Venue not published.}
   /api/v1/tenant/auth/login:
     post:
       operationId: tenantLogin
@@ -821,6 +1030,16 @@ components:
       schema: {type: string, format: uuid}
     CourtId:
       name: court_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ExceptionId:
+      name: exception_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    BlockId:
+      name: block_id
       in: path
       required: true
       schema: {type: string, format: uuid}
@@ -1107,6 +1326,162 @@ components:
           properties:
             code: {type: string}
             message: {type: string}
+            details:
+              type: object
+              description: Optional machine-readable detail, e.g. `conflicts` for COURT_TIME_UNAVAILABLE.
+              additionalProperties: true
+    LocalTime:
+      type: string
+      pattern: '^([01][0-9]|2[0-3]):(00|15|30|45)$|^24:00$'
+      description: Venue-local time in 15-minute steps; 24:00 only as a closing time.
+    OperatingDay:
+      type: object
+      required: [day_of_week, opens, closes]
+      properties:
+        day_of_week: {type: integer, minimum: 0, maximum: 6, description: 0 = Sunday}
+        opens: {$ref: '#/components/schemas/LocalTime'}
+        closes: {$ref: '#/components/schemas/LocalTime'}
+    ScheduleException:
+      type: object
+      required: [id, date, is_closed, reason]
+      properties:
+        id: {type: string, format: uuid}
+        date: {type: string, format: date}
+        is_closed: {type: boolean}
+        opens: {$ref: '#/components/schemas/LocalTime'}
+        closes: {$ref: '#/components/schemas/LocalTime'}
+        reason: {type: string, maxLength: 200}
+    ScheduleExceptionRequest:
+      type: object
+      required: [date, is_closed]
+      additionalProperties: false
+      properties:
+        date: {type: string, format: date}
+        is_closed: {type: boolean}
+        opens: {$ref: '#/components/schemas/LocalTime'}
+        closes: {$ref: '#/components/schemas/LocalTime'}
+        reason: {type: string, maxLength: 200}
+    ScheduleExceptionResponse:
+      type: object
+      properties:
+        exception: {$ref: '#/components/schemas/ScheduleException'}
+    VenueScheduleResponse:
+      type: object
+      required: [venue_id, timezone, version, days, exceptions, cancellation_policy]
+      properties:
+        venue_id: {type: string, format: uuid}
+        timezone: {type: string, example: Asia/Ho_Chi_Minh}
+        version: {type: integer}
+        days: {type: array, items: {$ref: '#/components/schemas/OperatingDay'}}
+        exceptions: {type: array, items: {$ref: '#/components/schemas/ScheduleException'}}
+        cancellation_policy:
+          type: object
+          properties:
+            code: {type: string, example: DEFAULT_V1}
+    ReplaceOperatingHoursRequest:
+      type: object
+      required: [version, days]
+      additionalProperties: false
+      properties:
+        version: {type: integer, minimum: 0}
+        days: {type: array, maxItems: 7, items: {$ref: '#/components/schemas/OperatingDay'}}
+    PricingRule:
+      type: object
+      required: [day_type, start, end, price_per_hour_vnd]
+      properties:
+        id: {type: string, format: uuid, readOnly: true}
+        court_id: {type: string, format: uuid, nullable: true, description: Null applies to all courts.}
+        day_type: {type: string, enum: [WEEKDAY, WEEKEND]}
+        start: {$ref: '#/components/schemas/LocalTime'}
+        end: {$ref: '#/components/schemas/LocalTime'}
+        price_per_hour_vnd: {type: integer, format: int64, minimum: 1}
+        priority: {type: integer, minimum: 0, maximum: 100, default: 0}
+    UncoveredRange:
+      type: object
+      properties:
+        court_id: {type: string, format: uuid, nullable: true}
+        day_type: {type: string, enum: [WEEKDAY, WEEKEND]}
+        start: {$ref: '#/components/schemas/LocalTime'}
+        end: {$ref: '#/components/schemas/LocalTime'}
+    PricingRulesResponse:
+      type: object
+      required: [venue_id, version, rules, uncovered]
+      properties:
+        venue_id: {type: string, format: uuid}
+        version: {type: integer}
+        rules: {type: array, items: {$ref: '#/components/schemas/PricingRule'}}
+        uncovered: {type: array, items: {$ref: '#/components/schemas/UncoveredRange'}}
+    ReplacePricingRulesRequest:
+      type: object
+      required: [version, rules]
+      additionalProperties: false
+      properties:
+        version: {type: integer, minimum: 0}
+        rules: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/PricingRule'}}
+    PriceQuoteRequest:
+      type: object
+      required: [court_id, date, start, end]
+      additionalProperties: false
+      properties:
+        court_id: {type: string, format: uuid}
+        date: {type: string, format: date}
+        start: {$ref: '#/components/schemas/LocalTime'}
+        end: {$ref: '#/components/schemas/LocalTime'}
+    PriceQuoteResponse:
+      type: object
+      properties:
+        court_id: {type: string, format: uuid}
+        date: {type: string, format: date}
+        start: {$ref: '#/components/schemas/LocalTime'}
+        end: {$ref: '#/components/schemas/LocalTime'}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        total_vnd: {type: integer, format: int64}
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              rule_id: {type: string, format: uuid}
+              start: {$ref: '#/components/schemas/LocalTime'}
+              end: {$ref: '#/components/schemas/LocalTime'}
+              price_per_hour_vnd: {type: integer, format: int64}
+              amount_vnd: {type: integer, format: int64}
+    CourtBlockRequest:
+      type: object
+      required: [date, start, end, reason]
+      additionalProperties: false
+      properties:
+        date: {type: string, format: date}
+        start: {$ref: '#/components/schemas/LocalTime'}
+        end: {$ref: '#/components/schemas/LocalTime'}
+        reason: {type: string, enum: [MAINTENANCE, PRIVATE_USE, OTHER]}
+        note: {type: string, maxLength: 500}
+    CourtBlock:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        court_id: {type: string, format: uuid}
+        venue_id: {type: string, format: uuid}
+        date: {type: string, format: date}
+        start: {$ref: '#/components/schemas/LocalTime'}
+        end: {$ref: '#/components/schemas/LocalTime'}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        reason: {type: string, enum: [MAINTENANCE, PRIVATE_USE, OTHER]}
+        note: {type: string}
+        active: {type: boolean}
+        created_by: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        released_at: {type: string, format: date-time, nullable: true}
+    CourtBlockResponse:
+      type: object
+      properties:
+        block: {$ref: '#/components/schemas/CourtBlock'}
+    CourtBlockListResponse:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CourtBlock'}}
   responses:
     InvalidRequest:
       description: Invalid request data.

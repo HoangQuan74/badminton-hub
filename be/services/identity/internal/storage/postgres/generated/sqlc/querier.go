@@ -17,6 +17,7 @@ type Querier interface {
 	ArchiveIdentityVenue(ctx context.Context, arg ArchiveIdentityVenueParams) (ArchiveIdentityVenueRow, error)
 	ArchivePendingOrganization(ctx context.Context, arg ArchivePendingOrganizationParams) (IdentityOrganization, error)
 	AssignStaffRole(ctx context.Context, arg AssignStaffRoleParams) (int64, error)
+	ClaimIdentityOutboxEvents(ctx context.Context, batchSize int32) ([]ClaimIdentityOutboxEventsRow, error)
 	CreateAuthSession(ctx context.Context, arg CreateAuthSessionParams) error
 	CreateIdentityVenue(ctx context.Context, arg CreateIdentityVenueParams) (CreateIdentityVenueRow, error)
 	CreateManagedUser(ctx context.Context, arg CreateManagedUserParams) (CreateManagedUserRow, error)
@@ -42,6 +43,7 @@ type Querier interface {
 	FindUserByID(ctx context.Context, id uuid.UUID) (FindUserByIDRow, error)
 	GetAuthorizationSource(ctx context.Context, id uuid.UUID) (GetAuthorizationSourceRow, error)
 	GetIdentityAuthorizedVenue(ctx context.Context, arg GetIdentityAuthorizedVenueParams) (GetIdentityAuthorizedVenueRow, error)
+	GetIdentityOutboxBacklog(ctx context.Context) (GetIdentityOutboxBacklogRow, error)
 	GetIdentityPublicVenueByID(ctx context.Context, venueID uuid.UUID) (GetIdentityPublicVenueByIDRow, error)
 	GetIdentityPublicVenueBySlug(ctx context.Context, slug string) (GetIdentityPublicVenueBySlugRow, error)
 	GetPermission(ctx context.Context, id uuid.UUID) (GetPermissionRow, error)
@@ -62,6 +64,8 @@ type Querier interface {
 	LockStaffCandidate(ctx context.Context, lower string) (LockStaffCandidateRow, error)
 	LockTenantCreator(ctx context.Context, id uuid.UUID) (LockTenantCreatorRow, error)
 	LockTenantRegistration(ctx context.Context, id uuid.UUID) (string, error)
+	MarkIdentityOutboxEventsFailed(ctx context.Context, arg MarkIdentityOutboxEventsFailedParams) error
+	MarkIdentityOutboxEventsPublished(ctx context.Context, ids []uuid.UUID) error
 	RecordTenantRegistrationReview(ctx context.Context, arg RecordTenantRegistrationReviewParams) error
 	RevokeAuthSession(ctx context.Context, arg RevokeAuthSessionParams) (int64, error)
 	SaveTenantCreateReplay(ctx context.Context, arg SaveTenantCreateReplayParams) (pgtype.Timestamptz, error)
