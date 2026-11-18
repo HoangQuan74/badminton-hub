@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: catalog_test
+      POSTGRES_PASSWORD: catalog_test_local
+      POSTGRES_DB: identity_test
+    ports: ["127.0.0.1::5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    volumes: ["./init.sql:/docker-entrypoint-initdb.d/test.sql:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalog_test -d identity_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+  minio:
+    image: badminton-hub-minio:latest
+    build:
+      context: ../../../..
+      dockerfile: devops/docker/minio.Dockerfile
+    environment:
+      MINIO_ROOT_USER: catalogtest
+      MINIO_ROOT_PASSWORD: catalogtest
+    ports: ["127.0.0.1::9000"]
+    tmpfs: ["/data:mode=777"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9000/minio/health/live"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+  identity-migrate:
+    image: migrate/migrate:v4.19.1
+    volumes: ["../../../services/identity/internal/storage/postgres/schema/migrations:/migrations:ro"]
+    command: ["-path=/migrations", "-database=postgres://catalog_test:catalog_test_local@postgres:5432/identity_test?sslmode=disable", "up"]
+  identity-unit-migrate:
+    image: migrate/migrate:v4.19.1
+    volumes: ["../../../services/identity/internal/storage/postgres/schema/migrations:/migrations:ro"]
+    command: ["-path=/migrations", "-database=postgres://catalog_test:catalog_test_local@postgres:5432/identity_unit_test?sslmode=disable", "up"]
+  catalog-migrate:
+    image: migrate/migrate:v4.19.1
+    volumes: ["../../../services/catalog/internal/storage/postgres/schema/migrations:/migrations:ro"]
+    command: ["-path=/migrations", "-database=postgres://catalog_test:catalog_test_local@postgres:5432/catalog_test?sslmode=disable", "up"]
+  seed:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: catalog_test
+      PGPASSWORD: catalog_test_local
+    volumes:
+      - ../../../services/identity/internal/storage/postgres/schema/seed/dev.sql:/seed/identity.sql:ro
+      - ../../../services/identity/internal/storage/postgres/schema/seed/tenant-dev.sql:/seed/tenant.sql:ro
+      - ../../../services/catalog/internal/storage/postgres/schema/seed/dev.sql:/seed/catalog.sql:ro
+    entrypoint: ["sh", "-ec"]
+    command:
+      - psql -v ON_ERROR_STOP=1 -d identity_test -f /seed/identity.sql -f /seed/tenant.sql && psql -v ON_ERROR_STOP=1 -d catalog_test -f /seed/catalog.sql

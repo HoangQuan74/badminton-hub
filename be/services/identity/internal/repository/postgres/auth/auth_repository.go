@@ -98,6 +98,11 @@ func (r *AuthRepository) WithinSessionTransaction(ctx context.Context, execute f
 	)
 }
 
+// GetAuthorizationSource reuses the locked session transaction; no second pool connection is needed.
+func (t *sessionTransaction) GetAuthorizationSource(ctx context.Context, principalID string) (model.AuthorizationSource, error) {
+	return postgresHelper.LoadAuthorizationSource(ctx, t.queries, principalID)
+}
+
 func (t *sessionTransaction) LockSessionOwner(ctx context.Context, hash []byte, now time.Time) (string, error) {
 	id, err := t.queries.FindActiveSessionForUpdate(ctx, db.FindActiveSessionForUpdateParams{
 		RefreshTokenHash: hash,

@@ -45,3 +45,5 @@ The numbered documents in the parent `docs` directory remain the detailed source
 
 - [Delivery Plan](07-delivery-plan.md) - overall implementation order and exit criteria.
 - [Identity Tasks](tasks/identity.md) - prioritized Identity backlog, dependencies, acceptance checks, and verification requirements.
+- [Catalog Refactor](tasks/catalog-refactor.md) - module ownership, snapshot authorization and verification.
+- [Service Communication Plan](tasks/service-communication.md) - trust boundaries, business RPCs, delivery phases and cutover.

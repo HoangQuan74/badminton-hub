@@ -36,8 +36,11 @@ migrate-version:
 	cd $(IDENTITY_DIR) && go run -tags postgres github.com/golang-migrate/migrate/v4/cmd/migrate@$(MIGRATE_VERSION) -path internal/storage/postgres/schema/migrations -database "$(IDENTITY_DATABASE_URL)" version
 
 test:
-	for module in $(PLATFORM_DIR) services/* gateways/*; do \
-		if [ -f "$$module/go.mod" ]; then (cd "$$module" && go test ./...); fi; \
+	@set -e; for module in $(PLATFORM_DIR) services/* gateways/*; do \
+		if [ -f "$$module/go.mod" ]; then \
+			packages=$$(cd "$$module" && go list ./...); \
+			if [ -n "$$packages" ]; then (cd "$$module" && go test ./...); fi; \
+		fi; \
 	done
 
 coverage-platform:
@@ -49,8 +52,11 @@ coverage-platform:
 	awk -v total="$$total" -v minimum="$(PLATFORM_COVERAGE_MIN)" 'BEGIN { if (total < minimum) { printf "platform coverage %.1f%% is below required %.1f%%\n", total, minimum; exit 1 } printf "platform coverage %.1f%% meets required %.1f%%\n", total, minimum }'
 
 vet:
-	for module in $(PLATFORM_DIR) services/* gateways/*; do \
-		if [ -f "$$module/go.mod" ]; then (cd "$$module" && go vet ./...); fi; \
+	@set -e; for module in $(PLATFORM_DIR) services/* gateways/*; do \
+		if [ -f "$$module/go.mod" ]; then \
+			packages=$$(cd "$$module" && go list ./...); \
+			if [ -n "$$packages" ]; then (cd "$$module" && go vet ./...); fi; \
+		fi; \
 	done
 
 build:

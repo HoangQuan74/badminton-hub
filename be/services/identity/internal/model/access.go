@@ -10,8 +10,3 @@ type Role struct {
 type Permission struct {
 	ID, Module, Path, Action, Description string
 }
-
-type StaffCredentials struct {
-	Staff        Staff
-	PasswordHash string
-}

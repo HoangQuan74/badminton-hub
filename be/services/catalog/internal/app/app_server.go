@@ -6,28 +6,22 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kainguyen/badminton-hub/be/platform/database"
-	grpcClient "github.com/kainguyen/badminton-hub/be/platform/grpc/client"
+	"github.com/kainguyen/badminton-hub/be/platform/grpc/authcontext"
 	grpcServer "github.com/kainguyen/badminton-hub/be/platform/grpc/server"
 	"github.com/kainguyen/badminton-hub/be/platform/logger"
 	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
 	catalogConfig "github.com/kainguyen/badminton-hub/be/services/catalog/config"
-	identityAdapter "github.com/kainguyen/badminton-hub/be/services/catalog/internal/adapter/identity"
-	"github.com/kainguyen/badminton-hub/be/services/catalog/internal/domain/catalog"
 	catalogException "github.com/kainguyen/badminton-hub/be/services/catalog/internal/exception"
-	catalogRepository "github.com/kainguyen/badminton-hub/be/services/catalog/internal/repository/postgres/catalog"
-	s3store "github.com/kainguyen/badminton-hub/be/services/catalog/internal/storage/objectstore/s3"
-	catalogGRPC "github.com/kainguyen/badminton-hub/be/services/catalog/internal/transport/grpc/catalog"
-	catalogV1 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v1"
-	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
+	readinessPostgres "github.com/kainguyen/badminton-hub/be/services/catalog/internal/repository/postgres/readiness"
 	"google.golang.org/grpc"
 )
 
 type Server struct {
-	config     catalogConfig.Config
-	pool       *pgxpool.Pool
-	connection *grpc.ClientConn
-	transport  *catalogGRPC.CatalogServer
-	logger     *slog.Logger
+	config         catalogConfig.Config
+	pool           *pgxpool.Pool
+	register       grpcServer.Register
+	authentication *authcontext.Codec
+	logger         *slog.Logger
 }
 
 func NewServer(ctx context.Context, cfg catalogConfig.Config) (*Server, error) {
@@ -40,76 +34,47 @@ func NewServer(ctx context.Context, cfg catalogConfig.Config) (*Server, error) {
 		return nil, err
 	}
 
-	// Create the Identity client used to verify each tenant request.
-	identityConn, err := grpcClient.Dial(
-		ctx,
-		cfg.IdentityGRPCTarget,
-		grpcClient.Options{ServiceIdentity: platformService.Catalog},
-	)
+	readiness := readinessPostgres.NewRepository(pool)
+	ready, err := readiness.IdentityCutoverReady(ctx)
 	if err != nil {
 		pool.Close()
-		return nil, err
-	}
-
-	closeDependencies := func() {
-		_ = identityConn.Close()
-		pool.Close()
-	}
-
-	storage := catalogRepository.NewRepository(pool)
-	ready, err := storage.IdentityCutoverReady(ctx)
-	if err != nil {
-		closeDependencies()
 		return nil, err
 	}
 
 	if !ready {
-		closeDependencies()
+		pool.Close()
 		return nil, catalogException.ErrIdentityCutoverRequired
 	}
 
-	directory := identityAdapter.NewDirectory(identityV1.NewIdentityVenueServiceClient(identityConn))
-	repository := catalog.NewScopedRepository(storage, directory)
-	service := catalog.NewService(repository)
-	var images *catalog.ImageService
-	if cfg.S3Enabled {
-		objectStore, err := s3store.New(ctx, s3store.Config{
-			Bucket:    cfg.S3Bucket,
-			Region:    cfg.S3Region,
-			Endpoint:  cfg.S3Endpoint,
-			AccessKey: cfg.S3AccessKey,
-			SecretKey: cfg.S3SecretKey,
-		})
-		if err != nil {
-			closeDependencies()
-			return nil, err
-		}
-
-		images = catalog.NewImageService(repository, objectStore)
+	register, err := newGRPCServices(ctx, cfg, pool)
+	if err != nil {
+		pool.Close()
+		return nil, err
 	}
 
-	transport := catalogGRPC.NewCatalogServer(
-		service,
-		identityV1.NewIdentityTenantAuthServiceClient(identityConn),
-		images,
-	)
+	authentication, err := authcontext.NewCodec(cfg.GatewayContextSecret, platformService.UserGateway, platformService.Catalog)
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+
 	return &Server{
-		config:     cfg,
-		pool:       pool,
-		connection: identityConn,
-		transport:  transport,
-		logger:     logger.New(platformService.Catalog),
+		config:         cfg,
+		pool:           pool,
+		register:       register,
+		authentication: authentication,
+		logger:         logger.New(platformService.Catalog),
 	}, nil
 }
 
 func (s *Server) Run(ctx context.Context) error {
 	defer s.pool.Close()
-	defer s.connection.Close()
-	return grpcServer.Run(
+	return grpcServer.RunWithOptions(
 		ctx,
 		s.config.GRPCAddr,
-		func(server *grpc.Server) { catalogV1.RegisterCatalogServiceServer(server, s.transport) },
+		s.register,
 		s.config.ShutdownTimeout,
+		grpcServer.Options{UnaryInterceptors: []grpc.UnaryServerInterceptor{s.authentication.UnaryServerInterceptor()}},
 		s.logger,
 	)
 }

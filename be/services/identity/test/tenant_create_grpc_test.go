@@ -10,6 +10,7 @@ import (
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/tenant"
 	identityException "github.com/kainguyen/badminton-hub/be/services/identity/internal/exception"
 	tenantGRPC "github.com/kainguyen/badminton-hub/be/services/identity/internal/transport/grpc/tenant"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
@@ -18,12 +19,12 @@ import (
 
 func TestTenantCreateGRPCRejectsInvalidTokenAndDirectInvalidInput(t *testing.T) {
 	repository := &tenantCreateRepository{}
-	tokens := auth.NewTokenManager("test-secret-for-owner-enrollment", time.Minute, time.Hour)
+	tokens := auth.NewTokenManager("identity-test-secret-with-at-least-32-characters", time.Minute, time.Hour)
 	server := tenantGRPC.NewTenantServer(tenant.NewService(repository), nil, tokens, nil)
 	if _, err := server.CreateOrganization(context.Background(), &identityV1.TenantCreateOrganizationRequest{AccessToken: "invalid"}); status.Code(err) != codes.Unauthenticated || repository.calls != 0 {
 		t.Fatalf("authentication: %v", err)
 	}
-	token, _, err := tokens.NewAccessToken("00000000-0000-4000-8000-000000000003")
+	token, _, err := tokens.NewAccessToken("00000000-0000-4000-8000-000000000003", authV1.Snapshot{Version: authV1.SnapshotVersion})
 	if err != nil {
 		t.Fatal(err)
 	}

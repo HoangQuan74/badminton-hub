@@ -1,5 +1,5 @@
--- Identity is authoritative for tenants, venues, and staff access. The legacy
--- Catalog tables remain untouched until an explicit, verified cutover.
+-- Identity is authoritative for tenants, venues, and staff access. The former
+-- Catalog directory tables remain untouched until an explicit, verified cutover.
 -- Provision the role in every environment; development seeds are optional.
 INSERT INTO identity.roles (id, name, description)
 VALUES (gen_random_uuid(), 'venue_staff', 'Venue-scoped staff')

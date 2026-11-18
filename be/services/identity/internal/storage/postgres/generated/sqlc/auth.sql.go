@@ -84,11 +84,9 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 const findActiveSessionForUpdate = `-- name: FindActiveSessionForUpdate :one
 SELECT s.user_id
 FROM identity.auth_sessions s
-JOIN identity.users u ON u.id = s.user_id
 WHERE s.refresh_token_hash = $1
   AND s.revoked_at IS NULL
   AND s.expires_at > $2::timestamptz
-  AND u.status = 'active'
 FOR UPDATE OF s
 `
 
@@ -104,57 +102,9 @@ func (q *Queries) FindActiveSessionForUpdate(ctx context.Context, arg FindActive
 	return user_id, err
 }
 
-const findStaffCredentialsByEmail = `-- name: FindStaffCredentialsByEmail :one
-SELECT u.id, u.email, u.full_name, u.password_hash, u.status, u.is_admin,
-       COALESCE(u.role_id::text, '')::text AS role_id, COALESCE(r.name, '')::text AS role_name
-FROM identity.users u LEFT JOIN identity.roles r ON r.id = u.role_id
-WHERE LOWER(u.email) = LOWER($1) AND u.is_admin
-`
-
-type FindStaffCredentialsByEmailRow struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	FullName     string    `json:"full_name"`
-	PasswordHash string    `json:"password_hash"`
-	Status       string    `json:"status"`
-	IsAdmin      bool      `json:"is_admin"`
-	RoleID       string    `json:"role_id"`
-	RoleName     string    `json:"role_name"`
-}
-
-func (q *Queries) FindStaffCredentialsByEmail(ctx context.Context, lower string) (FindStaffCredentialsByEmailRow, error) {
-	row := q.db.QueryRow(ctx, findStaffCredentialsByEmail, lower)
-	var i FindStaffCredentialsByEmailRow
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.FullName,
-		&i.PasswordHash,
-		&i.Status,
-		&i.IsAdmin,
-		&i.RoleID,
-		&i.RoleName,
-	)
-	return i, err
-}
-
-const findStaffSessionForUpdate = `-- name: FindStaffSessionForUpdate :one
-SELECT s.user_id FROM identity.auth_sessions s JOIN identity.users u ON u.id = s.user_id
-WHERE s.refresh_token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
-  AND u.status = 'active' AND u.is_admin
-FOR UPDATE OF s
-`
-
-func (q *Queries) FindStaffSessionForUpdate(ctx context.Context, refreshTokenHash []byte) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, findStaffSessionForUpdate, refreshTokenHash)
-	var user_id uuid.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
-}
-
 const findUserByEmail = `-- name: FindUserByEmail :one
 SELECT u.id, u.email, u.password_hash, u.full_name, COALESCE(u.phone, '') AS phone, u.status,
-       COALESCE(r.name, '') AS role_name, u.is_admin, u.created_at, u.updated_at
+       COALESCE(r.name, '') AS role_name, COALESCE(u.role_id::text, '')::text AS role_id, u.is_admin, u.created_at, u.updated_at
 FROM identity.users u
 LEFT JOIN identity.roles r ON r.id = u.role_id
 WHERE LOWER(u.email) = LOWER($1)
@@ -168,6 +118,7 @@ type FindUserByEmailRow struct {
 	Phone        string             `json:"phone"`
 	Status       string             `json:"status"`
 	RoleName     string             `json:"role_name"`
+	RoleID       string             `json:"role_id"`
 	IsAdmin      bool               `json:"is_admin"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
@@ -184,6 +135,7 @@ func (q *Queries) FindUserByEmail(ctx context.Context, lower string) (FindUserBy
 		&i.Phone,
 		&i.Status,
 		&i.RoleName,
+		&i.RoleID,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -193,7 +145,7 @@ func (q *Queries) FindUserByEmail(ctx context.Context, lower string) (FindUserBy
 
 const findUserByID = `-- name: FindUserByID :one
 SELECT u.id, u.email, u.password_hash, u.full_name, COALESCE(u.phone, '') AS phone, u.status,
-       COALESCE(r.name, '') AS role_name, u.is_admin, u.created_at, u.updated_at
+       COALESCE(r.name, '') AS role_name, COALESCE(u.role_id::text, '')::text AS role_id, u.is_admin, u.created_at, u.updated_at
 FROM identity.users u
 LEFT JOIN identity.roles r ON r.id = u.role_id
 WHERE u.id = $1
@@ -207,6 +159,7 @@ type FindUserByIDRow struct {
 	Phone        string             `json:"phone"`
 	Status       string             `json:"status"`
 	RoleName     string             `json:"role_name"`
+	RoleID       string             `json:"role_id"`
 	IsAdmin      bool               `json:"is_admin"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
@@ -223,22 +176,12 @@ func (q *Queries) FindUserByID(ctx context.Context, id uuid.UUID) (FindUserByIDR
 		&i.Phone,
 		&i.Status,
 		&i.RoleName,
+		&i.RoleID,
 		&i.IsAdmin,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
-}
-
-const getStaffPasswordHash = `-- name: GetStaffPasswordHash :one
-SELECT password_hash FROM identity.users WHERE id = $1
-`
-
-func (q *Queries) GetStaffPasswordHash(ctx context.Context, id uuid.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, getStaffPasswordHash, id)
-	var password_hash string
-	err := row.Scan(&password_hash)
-	return password_hash, err
 }
 
 const revokeAuthSession = `-- name: RevokeAuthSession :execrows
@@ -259,18 +202,4 @@ func (q *Queries) RevokeAuthSession(ctx context.Context, arg RevokeAuthSessionPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const updateStaffPassword = `-- name: UpdateStaffPassword :exec
-UPDATE identity.users SET password_hash = $2, updated_at = NOW() WHERE id = $1
-`
-
-type UpdateStaffPasswordParams struct {
-	ID           uuid.UUID `json:"id"`
-	PasswordHash string    `json:"password_hash"`
-}
-
-func (q *Queries) UpdateStaffPassword(ctx context.Context, arg UpdateStaffPasswordParams) error {
-	_, err := q.db.Exec(ctx, updateStaffPassword, arg.ID, arg.PasswordHash)
-	return err
 }

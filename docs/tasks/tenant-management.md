@@ -54,9 +54,14 @@ methods remain explicit. Constants, including pagination bounds, live in
 `internal/constant`. Repository ports consistently name context, identifiers,
 and inputs.
 
-### Remaining domain ownership work
+### Domain ownership follow-up
 
-- [ ] Move active/admin/tenant-owner admission checks from gRPC authorization
+Admission and session rotation were completed by the subsequent Catalog/snapshot
+refactor. Staff assignment and Venue policies below remain pending. Historical
+verification results later in this document describe the earlier delivery; see
+`catalog-refactor.md` for current Catalog evidence.
+
+- [x] Move active/admin/tenant-owner admission checks from gRPC authorization
   into the owning domain services; keep token extraction and gRPC error mapping
   at the transport boundary.
 - [ ] Express staff organization/venue assignment eligibility in the Staff
@@ -64,8 +69,9 @@ and inputs.
   depend on SQL predicates for the Set operations.
 - [ ] Express venue access decisions in the Venue domain. `AuthorizeVenue`
   currently delegates owner/staff/assignment policy to its repository query.
-- [ ] Move staff session rotation orchestration into a domain service through
-  transaction ports. PostgreSQL currently coordinates lock, revoke, and insert.
+- [x] Move staff session rotation orchestration into the shared Auth domain
+  service through transaction ports. Staff authentication delegates to it;
+  PostgreSQL only implements lock/revoke/insert operations.
 
 Retain tenant-scoped query predicates, conditional writes, row locks, and
 database constraints when moving policy decisions. These enforce isolation and

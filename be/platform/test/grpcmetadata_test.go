@@ -1,11 +1,11 @@
 package test
 
 import (
-	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
 	"context"
 	"testing"
 
 	grpcMetadata "github.com/kainguyen/badminton-hub/be/platform/grpc/metadata"
+	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )

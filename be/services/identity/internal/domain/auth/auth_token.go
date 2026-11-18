@@ -4,13 +4,16 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	signedToken "github.com/kainguyen/badminton-hub/be/platform/security/token"
 	identityException "github.com/kainguyen/badminton-hub/be/services/identity/internal/exception"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/model"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
 )
 
 type TokenManager struct {
@@ -29,18 +32,31 @@ func NewTokenManager(secret string, accessTTL, refreshTTL time.Duration) *TokenM
 	}
 }
 
-func (m *TokenManager) NewAccessToken(userID string) (string, time.Time, error) {
+func (m *TokenManager) NewAccessToken(userID string, snapshot authV1.Snapshot) (string, time.Time, error) {
+	// Refuse incomplete claims instead of issuing a token that needs remote introspection.
+	if snapshot.Version != authV1.SnapshotVersion {
+		return "", time.Time{}, identityException.ErrAuthInvalidInput
+	}
+
 	// Build the access token claims and expiry.
 	now := m.now().UTC()
 	expiresAt := now.Add(m.accessTTL)
-	claims := jwt.RegisteredClaims{
+	registered := jwt.RegisteredClaims{
 		Subject:   userID,
+		Issuer:    authV1.AccessTokenIssuer,
+		Audience:  jwt.ClaimStrings{authV1.AccessTokenAudience},
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(expiresAt),
 	}
 
 	// Sign the access token with the configured secret.
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(m.secret)
+	authorization, err := json.Marshal(snapshot)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("encode authorization snapshot: %w", err)
+	}
+
+	claims := signedToken.Claims{RegisteredClaims: registered, Authorization: authorization}
+	token, err := signedToken.Sign(claims, string(m.secret))
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("sign access token: %w", err)
 	}
@@ -49,20 +65,13 @@ func (m *TokenManager) NewAccessToken(userID string) (string, time.Time, error) 
 }
 
 func (m *TokenManager) ParseAccessToken(raw string) (string, error) {
-	// Parse and verify the signed access token claims.
-	claims := new(jwt.RegisteredClaims)
-	token, err := jwt.ParseWithClaims(
-		raw,
-		claims,
-		func(token *jwt.Token) (any, error) {
-			if token.Method != jwt.SigningMethodHS256 {
-				return nil, identityException.ErrAuthInvalidToken
-			}
+	claims, err := signedToken.Parse(raw, string(m.secret), authV1.AccessTokenIssuer, authV1.AccessTokenAudience)
+	if err != nil {
+		return "", identityException.ErrAuthInvalidToken
+	}
 
-			return m.secret, nil
-		},
-	)
-	if err != nil || !token.Valid || claims.Subject == "" {
+	var snapshot authV1.Snapshot
+	if err := json.Unmarshal(claims.Authorization, &snapshot); err != nil || snapshot.Version != authV1.SnapshotVersion {
 		return "", identityException.ErrAuthInvalidToken
 	}
 
@@ -84,9 +93,9 @@ func (m *TokenManager) NewRefreshToken() (raw string, hash []byte, expiresAt tim
 
 // NewSession prepares the token pair and its hashed persistence model.
 // The calling service decides eligibility and when to persist the session.
-func (m *TokenManager) NewSession(userID string) (model.TokenPair, model.Session, error) {
+func (m *TokenManager) NewSession(userID string, snapshot authV1.Snapshot) (model.TokenPair, model.Session, error) {
 	// Issue the access token for the admitted account.
-	access, accessExpiry, err := m.NewAccessToken(userID)
+	access, accessExpiry, err := m.NewAccessToken(userID, snapshot)
 	if err != nil {
 		return model.TokenPair{}, model.Session{}, err
 	}

@@ -13,18 +13,20 @@ import (
 )
 
 type Service struct {
-	policy AccessPolicy
-	repo   AuthRepository
-	tokens *TokenManager
-	now    func() time.Time
+	policy        AccessPolicy
+	repo          AuthRepository
+	tokens        *TokenManager
+	now           func() time.Time
+	authorization AuthorizationProvider
 }
 
-func NewService(repo AuthRepository, tokens *TokenManager, policy AccessPolicy) *Service {
+func NewService(repo AuthRepository, tokens *TokenManager, policy AccessPolicy, authorization AuthorizationProvider) *Service {
 	return &Service{
-		policy: policy,
-		repo:   repo,
-		tokens: tokens,
-		now:    time.Now,
+		policy:        policy,
+		repo:          repo,
+		tokens:        tokens,
+		now:           time.Now,
+		authorization: authorization,
 	}
 }
 
@@ -83,7 +85,17 @@ func (s *Service) Refresh(ctx context.Context, oldToken string) (model.TokenPair
 		}
 
 		// Prepare both tokens before making the old session unusable.
-		pair, replacement, err := s.tokens.NewSession(owner)
+		source, err := tx.GetAuthorizationSource(ctx, owner)
+		if err != nil {
+			return err
+		}
+
+		snapshot, err := s.authorization.FromSource(source)
+		if err != nil {
+			return err
+		}
+
+		pair, replacement, err := s.tokens.NewSession(owner, snapshot)
 		if err != nil {
 			return err
 		}
@@ -135,7 +147,12 @@ func (s *Service) ParseAccessToken(raw string) (string, error) {
 
 func (s *Service) issueSession(ctx context.Context, userID string) (model.TokenPair, error) {
 	// Prepare the response and hashed session through the shared token issuer.
-	pair, session, err := s.tokens.NewSession(userID)
+	snapshot, err := s.authorization.Snapshot(ctx, userID)
+	if err != nil {
+		return model.TokenPair{}, err
+	}
+
+	pair, session, err := s.tokens.NewSession(userID, snapshot)
 	if err != nil {
 		return model.TokenPair{}, err
 	}

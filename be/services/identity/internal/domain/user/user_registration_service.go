@@ -6,12 +6,14 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/kainguyen/badminton-hub/be/services/identity/internal/constant"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/auth"
 	identityException "github.com/kainguyen/badminton-hub/be/services/identity/internal/exception"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/model"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/security"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/utils"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/validation"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
 )
 
 type RegistrationService struct {
@@ -45,7 +47,7 @@ func (s *RegistrationService) RegisterUser(ctx context.Context, input RegisterIn
 
 	// Prepare the new account's tokens and hashed session together.
 	userID := uuid.NewString()
-	tokens, session, err := s.tokens.NewSession(userID)
+	tokens, session, err := s.tokens.NewSession(userID, authV1.Snapshot{Version: authV1.SnapshotVersion, Roles: []string{constant.RoleCustomer}})
 	if err != nil {
 		return model.User{}, model.TokenPair{}, err
 	}

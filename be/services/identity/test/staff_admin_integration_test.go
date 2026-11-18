@@ -14,8 +14,11 @@ import (
 	identityConfig "github.com/kainguyen/badminton-hub/be/services/identity/config"
 	identityApp "github.com/kainguyen/badminton-hub/be/services/identity/internal/app"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/auth"
+	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/authorization"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/staff"
 	identityException "github.com/kainguyen/badminton-hub/be/services/identity/internal/exception"
+	authPostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/auth"
+	authorizationPostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/authorization"
 	rolepostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/role"
 	staffpostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/staff"
 	userpostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/user"
@@ -118,8 +121,15 @@ func TestAdminStaffGRPCContract(t *testing.T) {
 }
 
 func TestAdminStaffSessionsAndPassword(t *testing.T) {
-	ctx := context.Background()
-	pool := staffTestPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	config := staffTestPool(t).Config()
+	config.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
 	repository := staffpostgres.NewRepository(pool)
 	hash, err := security.HashPassword("password-one")
 	if err != nil {
@@ -130,7 +140,10 @@ func TestAdminStaffSessionsAndPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = repository.DeleteStaff(context.Background(), created.ID) })
-	service := staff.NewAccountService(staffpostgres.NewRepository(pool), auth.NewTokenManager("integration-test-secret-with-sufficient-length", time.Minute, time.Hour))
+	tokens := auth.NewTokenManager("integration-test-secret-with-sufficient-length", time.Minute, time.Hour)
+	authorizationService := authorization.NewService(authorizationPostgres.NewRepository(pool))
+	adminAuth := auth.NewService(authPostgres.NewAuthRepository(pool), tokens, staff.CanAccessAdminPortal, authorizationService)
+	service := staff.NewAccountService(repository, adminAuth)
 
 	if _, _, err := service.Login(ctx, created.Email, "wrong"); !errors.Is(err, identityException.ErrAuthInvalidCredentials) {
 		t.Fatalf("wrong password: %v", err)

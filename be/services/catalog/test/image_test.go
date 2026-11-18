@@ -9,35 +9,26 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/kainguyen/badminton-hub/be/services/catalog/internal/domain/catalog"
+	"github.com/kainguyen/badminton-hub/be/services/catalog/internal/constant"
+	imageDomain "github.com/kainguyen/badminton-hub/be/services/catalog/internal/domain/image"
 	catalogException "github.com/kainguyen/badminton-hub/be/services/catalog/internal/exception"
 	"github.com/kainguyen/badminton-hub/be/services/catalog/internal/model"
 )
 
 type imageRepositoryStub struct {
-	authorized error
-	saveErr    error
-	saved      model.VenueImage
+	saveErr error
+	saved   model.VenueImage
 }
 
-func (r *imageRepositoryStub) RequireVenueOwner(context.Context, string, string) error {
-	return r.authorized
-}
-func (r *imageRepositoryStub) SaveVenueImage(_ context.Context, _ string, item model.VenueImage) (model.VenueImage, error) {
+func (r *imageRepositoryStub) CreateVenueImage(_ context.Context, item model.VenueImage) (model.VenueImage, error) {
 	r.saved = item
 	return item, r.saveErr
 }
-func (*imageRepositoryStub) ListPublicVenueImages(context.Context, string) ([]model.VenueImage, error) {
+func (r *imageRepositoryStub) ListVenueImages(context.Context, string) ([]model.VenueImage, error) {
 	return nil, nil
 }
-func (*imageRepositoryStub) ListTenantVenueImages(context.Context, string, string) ([]model.VenueImage, error) {
-	return nil, nil
-}
-func (*imageRepositoryStub) GetPublicVenueImage(context.Context, string) (model.VenueImage, error) {
-	return model.VenueImage{}, nil
-}
-func (*imageRepositoryStub) GetTenantVenueImage(context.Context, string, string) (model.VenueImage, error) {
-	return model.VenueImage{}, nil
+func (r *imageRepositoryStub) GetVenueImage(context.Context, string) (model.VenueImage, error) {
+	return r.saved, nil
 }
 
 type imageStoreStub struct {
@@ -71,8 +62,8 @@ func samplePNG(t *testing.T) []byte {
 func TestUploadVenueImageValidatesAndStores(t *testing.T) {
 	repository := &imageRepositoryStub{}
 	store := &imageStoreStub{}
-	service := catalog.NewImageService(repository, store)
-	item, err := service.Upload(context.Background(), "actor", "venue", samplePNG(t))
+	service := imageDomain.NewService(repository, store)
+	item, err := service.UploadVenueImage(context.Background(), ownerActor("venue", "organization"), "venue", samplePNG(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,14 +81,18 @@ func TestUploadVenueImageRejectsInvalidAndUnauthorized(t *testing.T) {
 	}{
 		{name: "empty", want: catalogException.ErrInvalidInput},
 		{name: "invalid file", content: []byte("not an image"), want: catalogException.ErrInvalidInput},
-		{name: "too large", content: make([]byte, catalog.MaxVenueImageBytes+1), want: catalogException.ErrInvalidInput},
+		{name: "too large", content: make([]byte, constant.MaxVenueImageBytes+1), want: catalogException.ErrInvalidInput},
 		{name: "staff forbidden", content: samplePNG(t), authErr: catalogException.ErrForbidden, want: catalogException.ErrForbidden},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &imageStoreStub{}
-			service := catalog.NewImageService(&imageRepositoryStub{authorized: tt.authErr}, store)
-			_, err := service.Upload(context.Background(), "actor", "venue", tt.content)
+			service := imageDomain.NewService(&imageRepositoryStub{}, store)
+			actor := ownerActor("venue", "organization")
+			if tt.authErr != nil {
+				actor.VenueScopes = nil
+			}
+			_, err := service.UploadVenueImage(context.Background(), actor, "venue", tt.content)
 			if !errors.Is(err, tt.want) || store.puts != 0 {
 				t.Fatalf("error=%v puts=%d", err, store.puts)
 			}
@@ -107,8 +102,8 @@ func TestUploadVenueImageRejectsInvalidAndUnauthorized(t *testing.T) {
 
 func TestUploadVenueImageCleansUpAfterDatabaseFailure(t *testing.T) {
 	store := &imageStoreStub{}
-	service := catalog.NewImageService(&imageRepositoryStub{saveErr: errors.New("database unavailable")}, store)
-	_, err := service.Upload(context.Background(), "actor", "venue", samplePNG(t))
+	service := imageDomain.NewService(&imageRepositoryStub{saveErr: errors.New("database unavailable")}, store)
+	_, err := service.UploadVenueImage(context.Background(), ownerActor("venue", "organization"), "venue", samplePNG(t))
 	if err == nil || store.puts != 1 || store.deletes != 1 {
 		t.Fatalf("error=%v puts=%d deletes=%d", err, store.puts, store.deletes)
 	}
@@ -117,7 +112,7 @@ func TestUploadVenueImageCleansUpAfterDatabaseFailure(t *testing.T) {
 func TestUploadVenueImageReportsStorageFailure(t *testing.T) {
 	store := &imageStoreStub{putErr: errors.New("storage offline")}
 	repository := &imageRepositoryStub{}
-	_, err := catalog.NewImageService(repository, store).Upload(context.Background(), "actor", "venue", samplePNG(t))
+	_, err := imageDomain.NewService(repository, store).UploadVenueImage(context.Background(), ownerActor("venue", "organization"), "venue", samplePNG(t))
 	if !errors.Is(err, catalogException.ErrImageStorage) || repository.saved.ID != "" || store.deletes != 1 {
 		t.Fatalf("error=%v saved=%+v", err, repository.saved)
 	}

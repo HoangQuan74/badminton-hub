@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package badminton.catalog.v2;
+
+option go_package = "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2;catalogv2";
+
+service CatalogCourtService {
+  rpc GetTenantCourt(GetTenantCourtRequest) returns (CourtResponse);
+  rpc ListActiveVenueCourts(ListActiveVenueCourtsRequest) returns (ListCourtsResponse);
+  rpc ListTenantCourts(ListTenantCourtsRequest) returns (ListCourtsResponse);
+  rpc CreateCourt(CreateCourtRequest) returns (CourtResponse);
+  rpc UpdateCourt(UpdateCourtRequest) returns (CourtResponse);
+  rpc ArchiveCourt(ArchiveCourtRequest) returns (ArchiveCourtResponse);
+}
+
+message GetTenantCourtRequest { string court_id = 1; }
+
+message CourtResponse { Court court = 1; }
+
+message ListActiveVenueCourtsRequest {
+  string venue_id = 1;
+  string organization_id = 2;
+}
+
+message ListCourtsResponse {
+  repeated Court items = 1;
+}
+
+message ListTenantCourtsRequest {
+  string venue_id = 2;
+}
+
+message CreateCourtRequest {
+  string venue_id = 2;
+  string name = 3;
+  int32 slot_interval_minutes = 4;
+}
+
+message UpdateCourtRequest {
+  string court_id = 2;
+  string name = 3;
+  int32 slot_interval_minutes = 4;
+  string status = 5;
+}
+
+message ArchiveCourtRequest {
+  string court_id = 2;
+}
+
+message ArchiveCourtResponse { Court court = 1; }
+
+message Court {
+  string id = 1;
+  string venue_id = 2;
+  string organization_id = 3;
+  string name = 4;
+  string status = 5;
+  int32 slot_interval_minutes = 6;
+  string created_at = 7;
+  string updated_at = 8;
+}
+

@@ -38,6 +38,7 @@ func MapUserByID(row db.FindUserByIDRow) model.User {
 func MapPrincipal(row db.FindUserByIDRow) model.User {
 	user := MapUserByID(row)
 	user.RoleName = row.RoleName
+	user.RoleID = row.RoleID
 	user.IsAdmin = row.IsAdmin
 	return user
 }

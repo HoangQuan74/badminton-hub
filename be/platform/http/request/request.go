@@ -22,8 +22,20 @@ func BindJSON(c *gin.Context, target any) bool {
 	return false
 }
 
+const AuthorizationHeader = "Authorization"
+
 func BearerToken(c *gin.Context) string {
-	return strings.TrimSpace(strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer "))
+	values := c.Request.Header.Values(AuthorizationHeader)
+	if len(values) != 1 {
+		return ""
+	}
+
+	parts := strings.Fields(values[0])
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return ""
+	}
+
+	return parts[1]
 }
 
 func Param(c *gin.Context, name string) string {

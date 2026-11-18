@@ -13,6 +13,7 @@ var (
 	ErrTenantUnavailable       = errors.New("tenant.unavailable")
 	ErrTenantInvalidInput      = errors.New("invalid tenant input")
 	ErrTenantForbidden         = errors.New("tenant access forbidden")
+	ErrTenantOwnerRequired     = errors.New("tenant owner required")
 	ErrTenantNotFound          = errors.New("tenant resource not found")
 	ErrTenantVenueSlugConflict = errors.New("venue slug already exists")
 	ErrTenantSlugConflict      = errors.New("organization slug already exists")

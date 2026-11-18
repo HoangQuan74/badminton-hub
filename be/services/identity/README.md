@@ -3,8 +3,9 @@
 Identity owns user and staff accounts, credentials, sessions, token issuance,
 roles, permissions, tenant organizations, venues, memberships, and venue staff
 assignments. It owns the `identity` PostgreSQL schema and migration history.
-Gateways and Catalog call its versioned gRPC contracts rather than importing
-its Go packages or accessing its schema.
+Gateways call its versioned gRPC contracts rather than importing its Go packages
+or accessing its schema. Catalog enforces authorization snapshots locally and
+has no Identity client.
 
 ## Layout and ownership
 
@@ -17,6 +18,7 @@ identity/
     constant/                       # resource-prefixed status, role, action, query constants
     domain/
       auth/                         # authentication, sessions, shared token issuer
+      authorization/                # current authorization snapshot policy
       user/                         # user CRUD, registration, User portal admission
       staff/                        # staff CRUD, account access, memberships, venue assignments
       tenant/                       # organization CRUD, enrollment, registration review
@@ -85,6 +87,20 @@ User registration belongs to `domain/user`; staff account/password behavior
 belongs to `domain/staff`. Auth owns the common credential/session/token flow.
 User and Tenant auth share protocol handling but always apply their configured
 portal policy. Admin auth remains a separate contract and staff account flow.
+
+Identity signs access JWTs with issuer/audience and a versioned authorization
+snapshot under `contracts/auth/v1`. Snapshot policy belongs to
+`domain/authorization`; PostgreSQL loads raw account, permission and membership
+state. Login reads it before issuing tokens; refresh loads it in the same
+transaction as session rotation, avoiding a second pool connection. Staff account
+authentication delegates to the shared Auth service. Portal admission belongs to
+the owning Staff/Tenant services, while transport only verifies/maps credentials.
+
+Catalog access changes become effective on refresh/expiry. New venue grants need
+a refreshed token. Subject-only tokens are rejected; callers must refresh or log
+in after cutover. Current venue publication remains authoritative in Identity
+and Gateway checks it before exposing public images. See the
+[service communication plan](../../../docs/tasks/service-communication.md).
 
 Active tenant staff can read their organization's venues. Active venue staff
 can read only assigned venues. Owners manage membership and assignments under

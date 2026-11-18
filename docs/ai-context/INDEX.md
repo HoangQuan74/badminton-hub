@@ -34,8 +34,8 @@ This file is the entry point for AI-assisted development. Read the documents in 
 - User/Admin Gateway routes use HTTPS/JSON and Socket Gateway uses WSS.
   The frontend never calls a service directly. Gateway-to-service and
   service-to-service synchronous calls use versioned gRPC/Protobuf contracts;
-  asynchronous cross-service workflows use Kafka events. The existing HTTP
-  reverse proxy is legacy migration code and must not receive new business
+  asynchronous cross-service workflows use Kafka events. The remaining HTTP
+  reverse proxy is retained only for migration and must not receive new business
   routes.
 - Service configuration is namespaced by owner: Identity uses `IDENTITY_*`, Gateway uses `GATEWAY_*`, future Catalog/Booking/Payment services use their own prefixes, and process boundaries use prefixes such as `CONSUMER_*`, `CRON_*`, and `SOCKET_*`. Services do not share generic database or Redis configuration variables.
 - Each stateful service owns a logical PostgreSQL boundary, credentials, schema,
@@ -53,7 +53,7 @@ This file is the entry point for AI-assisted development. Read the documents in 
   adapters implement them under `internal/repository/postgres/<module>`.
   Registration belongs to User; memberships and venue assignments belong to
   Staff; tenant approval belongs to Tenant. Auth shares tokens and sessions.
-- Identity owns users, tenants, venues, tenant membership and venue staff assignments. Tenant staff can access their tenant's venues; venue staff can access only assigned venues. Catalog owns courts and venue images and checks access with Identity. User Gateway exposes User and Tenant auth paths; Admin Gateway exposes Admin auth paths.
+- Identity owns users, tenants, venues, tenant membership and venue staff assignments. Tenant staff can access their tenant's venues; venue staff can access only assigned venues. Catalog owns courts and venue images and enforces signed authorization snapshots locally. Identity issues snapshots at login/refresh; User Gateway verifies JWTs, forwards authenticated context and composes venue responses from their owners. Permission changes take effect on refresh/expiry. Catalog has no Identity adapter. See `docs/tasks/service-communication.md`. User Gateway exposes User and Tenant auth paths; Admin Gateway exposes Admin auth paths.
 - User/Admin Gateway wiring follows `gateway -> gateway-owned HTTP router ->
   versioned owning-service gRPC client`; Socket owns its WebSocket edge and
   calls owning services through gRPC when required. Identity wiring follows

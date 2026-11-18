@@ -193,6 +193,17 @@ func (q *Queries) FindStaffByID(ctx context.Context, id uuid.UUID) (FindStaffByI
 	return i, err
 }
 
+const getStaffPasswordHash = `-- name: GetStaffPasswordHash :one
+SELECT password_hash FROM identity.users WHERE id = $1
+`
+
+func (q *Queries) GetStaffPasswordHash(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getStaffPasswordHash, id)
+	var password_hash string
+	err := row.Scan(&password_hash)
+	return password_hash, err
+}
+
 const listOrganizationStaff = `-- name: ListOrganizationStaff :many
 SELECT m.organization_id, m.user_id, m.role, m.status, u.email, u.full_name,
  ARRAY(SELECT a.venue_id::text FROM identity.venue_staff a JOIN identity.venues v ON v.id = a.venue_id
@@ -505,4 +516,18 @@ func (q *Queries) UpdateStaffAccess(ctx context.Context, arg UpdateStaffAccessPa
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const updateStaffPassword = `-- name: UpdateStaffPassword :exec
+UPDATE identity.users SET password_hash = $2, updated_at = NOW() WHERE id = $1
+`
+
+type UpdateStaffPasswordParams struct {
+	ID           uuid.UUID `json:"id"`
+	PasswordHash string    `json:"password_hash"`
+}
+
+func (q *Queries) UpdateStaffPassword(ctx context.Context, arg UpdateStaffPasswordParams) error {
+	_, err := q.db.Exec(ctx, updateStaffPassword, arg.ID, arg.PasswordHash)
+	return err
 }

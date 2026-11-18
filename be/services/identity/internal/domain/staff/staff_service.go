@@ -103,3 +103,20 @@ func (s *Service) DeleteStaff(ctx context.Context, id string) error {
 
 	return s.repository.DeleteStaff(ctx, id)
 }
+
+func CanAccessAdminPortal(principal model.User) bool {
+	return principal.IsAdmin
+}
+
+func (s *Service) RequireAdmin(ctx context.Context, staffID string) (model.Staff, error) {
+	staff, err := s.GetStaff(ctx, staffID)
+	if err != nil {
+		return model.Staff{}, err
+	}
+
+	if !staff.IsAdmin || staff.Status != constant.AccountStatusActive {
+		return model.Staff{}, identityException.ErrStaffForbidden
+	}
+
+	return staff, nil
+}

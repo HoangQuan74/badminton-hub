@@ -2,6 +2,7 @@ import { TenantStatus } from '@/constants/domain'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/lib/use-i18n'
+import { refreshAccessToken } from '@/lib/http'
 import { tenantApi } from '@/features/tenant/tenant.api'
 import type { Venue } from '@/features/catalog/catalog.api'
 import { venueApi, type VenuePayload } from './venue.api'
@@ -19,12 +20,19 @@ export function VenueManager() {
   const [payload, setPayload] = useState<VenuePayload>(empty)
   const selectedOrganizationId = editing?.organization_id ?? (activeTenants.some((tenant) => tenant.id === organizationId) ? organizationId : activeTenants[0]?.id ?? '')
   const refresh = async () => { await queryClient.invalidateQueries({ queryKey: ['tenant-venues'] }) }
+  const refreshAccess = useMutation({ mutationFn: refreshAccessToken, onSuccess: refresh })
   const save = useMutation({
     mutationFn: () => editing ? venueApi.update(editing.id, payload) : venueApi.create(selectedOrganizationId, payload),
-    onSuccess: async () => { setEditing(null); setPayload(empty); await refresh() }
+    onSuccess: async () => {
+      const created = editing === null
+      setEditing(null)
+      setPayload(empty)
+      if (created) refreshAccess.mutate()
+      else await refresh()
+    }
   })
-  const archive = useMutation({ mutationFn: venueApi.archive, onSuccess: async () => { setEditing(null); setPayload(empty); await refresh() } })
-  const busy = save.isPending || archive.isPending
+  const archive = useMutation({ mutationFn: venueApi.archive, onSuccess: () => { setEditing(null); setPayload(empty); refreshAccess.mutate() } })
+  const busy = save.isPending || archive.isPending || refreshAccess.isPending
   const submit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (selectedOrganizationId) save.mutate() }
 
   return <section className="portal-panel resource-manager" id="venue-management">
@@ -46,6 +54,7 @@ export function VenueManager() {
       </fieldset>
     </form>}
     {(save.isError || archive.isError) && <p className="form-error" role="alert">{t('venue.error')}</p>}
+    {refreshAccess.isError && <div role="alert"><p>{t('venue.accessRefreshError')}</p><button className="secondary-button" type="button" onClick={() => refreshAccess.mutate()}>{t('user.retry')}</button></div>}
     {venues.isSuccess && venues.data.length === 0 && <p>{t('crud.empty')}</p>}
     <ul className="resource-list">{venues.data?.map((venue) => <li key={venue.id}>
       <div><strong>{venue.name}</strong><p>{venue.address}</p><p className="panel-muted">{venue.slug} · {venue.status}</p></div>

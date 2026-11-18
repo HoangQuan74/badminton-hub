@@ -222,7 +222,7 @@ Contract: [Owner Onboarding API](../design/08-owner-onboarding-api-contract.md)
   keys through a versioned JWKS contract, as required by the migration design.
 - [ ] Define algorithm, issuer, audience, key IDs, verifier caching, and rotation;
   update every verifier, including Gateways, Catalog, and Socket as applicable.
-- [ ] Plan a bounded HS256 compatibility window for existing sessions and a
+- [ ] Plan an explicit token refresh boundary when changing signing algorithms and a
   rollback that does not distribute private keys to verifiers.
 - **Acceptance/tests:** cover valid/expired tokens, wrong issuer/audience,
   unknown or retired keys, key rotation, JWKS outage, and all verifier consumers.
@@ -275,8 +275,7 @@ Contract: [Owner Onboarding API](../design/08-owner-onboarding-api-contract.md)
 - [ ] Regenerate SQLC/Protobuf artifacts when their sources change and run the
   relevant drift checks. Keep local seeds out of Dev/Production rollout.
 - [ ] Update OpenAPI, service README, AI context, API/event reference, and stale
-  migration notes to match delivered behavior; preserve legacy gRPC endpoints
-  until the compatibility removal gate is met.
+  migration notes to match delivered behavior; remove obsolete aggregate registrations after updating all versioned callers.
 - [ ] Record schema/config changes, deployment order, backward compatibility,
   migration verification, image rollback, and outstanding product decisions.
 

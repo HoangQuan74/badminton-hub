@@ -9,8 +9,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	courtDomain "github.com/kainguyen/badminton-hub/be/services/catalog/internal/domain/court"
 	catalogException "github.com/kainguyen/badminton-hub/be/services/catalog/internal/exception"
-	catalogpostgres "github.com/kainguyen/badminton-hub/be/services/catalog/internal/repository/postgres/catalog"
+	courtPostgres "github.com/kainguyen/badminton-hub/be/services/catalog/internal/repository/postgres/court"
 )
 
 // Use only a disposable database with Catalog migrations and development seed.
@@ -26,17 +27,17 @@ func TestCatalogPostgresIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	repository := catalogpostgres.NewRepository(pool)
+	repository := courtPostgres.NewRepository(pool)
 	organization := "10000000-0000-4000-8000-000000000001"
 	venue := "20000000-0000-4000-8000-000000000001"
 	courts, err := repository.ListCourts(ctx, venue, organization, true)
 	if err != nil || len(courts) != 3 {
 		t.Fatalf("seeded courts = %#v, error = %v", courts, err)
 	}
-	if _, err := repository.CreateCourt(ctx, organization, venue, "Sân 1", 30); !errors.Is(err, catalogException.ErrCourtNameConflict) {
+	if _, err := repository.CreateCourt(ctx, courtDomain.CreateCourtParams{OrganizationID: organization, VenueID: venue, Name: "Sân 1", SlotIntervalMinutes: 30}); !errors.Is(err, catalogException.ErrCourtNameConflict) {
 		t.Fatalf("duplicate error = %v", err)
 	}
-	court, err := repository.CreateCourt(ctx, organization, venue, "Integration "+uuid.NewString(), 30)
+	court, err := repository.CreateCourt(ctx, courtDomain.CreateCourtParams{OrganizationID: organization, VenueID: venue, Name: "Integration " + uuid.NewString(), SlotIntervalMinutes: 30})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func TestCatalogPostgresIntegration(t *testing.T) {
 		t.Fatalf("court = %#v, error = %v", found, err)
 	}
 	updatedName := "Updated " + uuid.NewString()
-	updated, err := repository.UpdateCourt(ctx, court, updatedName, 60, "ACTIVE")
+	updated, err := repository.UpdateCourt(ctx, courtDomain.UpdateCourtParams{Current: court, Name: updatedName, SlotIntervalMinutes: 60, Status: "ACTIVE"})
 	if err != nil || updated.Name != updatedName || updated.SlotIntervalMinutes != 60 {
 		t.Fatalf("updated = %#v, error = %v", updated, err)
 	}

@@ -4,6 +4,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	identityConfig "github.com/kainguyen/badminton-hub/be/services/identity/config"
 	authDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/auth"
+	authorizationDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/authorization"
 	permissionDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/permission"
 	roleDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/role"
 	staffDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/staff"
@@ -11,6 +12,7 @@ import (
 	userDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/user"
 	venueDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/venue"
 	authPostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/auth"
+	authorizationPostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/authorization"
 	permissionPostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/permission"
 	rolePostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/role"
 	staffPostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/staff"
@@ -37,11 +39,13 @@ func RegisterGRPCServices(cfg identityConfig.Config, pool *pgxpool.Pool) func(*g
 		cfg.RefreshTokenTTL,
 	)
 	authRepository := authPostgres.NewAuthRepository(pool)
+	authorizationService := authorizationDomain.NewService(authorizationPostgres.NewRepository(pool))
 	staffRepository := staffPostgres.NewRepository(pool)
 	authService := authDomain.NewService(
 		authRepository,
 		tokens,
 		userDomain.CanAccessPortal,
+		authorizationService,
 	)
 	staffService := staffDomain.NewService(staffRepository)
 	membershipService := staffDomain.NewMembershipService(staffRepository)
@@ -53,8 +57,11 @@ func RegisterGRPCServices(cfg identityConfig.Config, pool *pgxpool.Pool) func(*g
 		authRepository,
 		tokens,
 		tenantDomain.CanAccessPortal,
+		authorizationService,
 	))
-	adminAuthServer := authGRPC.NewAdminServer(staffDomain.NewAccountService(staffRepository, tokens), authorizer)
+	adminAuthServer := authGRPC.NewAdminServer(staffDomain.NewAccountService(staffRepository, authDomain.NewService(
+		authRepository, tokens, staffDomain.CanAccessAdminPortal, authorizationService,
+	)), authorizer)
 	staffServer := staffGRPC.NewStaffServer(
 		staffService,
 		membershipService,

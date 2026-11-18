@@ -12,6 +12,7 @@ import (
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/auth"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/staff"
 	staffPostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/staff"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -31,7 +32,7 @@ func TestPermissionGRPCCRUDAuthorization(t *testing.T) {
 	t.Cleanup(func() { _ = repository.DeleteStaff(context.Background(), admin.ID) })
 	cfg := identityConfig.Config{JWTSecret: "permission-integration-only-secret-long-enough", AccessTokenTTL: time.Minute, RefreshTokenTTL: time.Hour}
 	tokens := auth.NewTokenManager(cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
-	access, _, err := tokens.NewAccessToken(admin.ID)
+	access, _, err := tokens.NewAccessToken(admin.ID, authV1.Snapshot{Version: authV1.SnapshotVersion})
 	if err != nil {
 		t.Fatal(err)
 	}

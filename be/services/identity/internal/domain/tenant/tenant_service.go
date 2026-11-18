@@ -367,6 +367,18 @@ func CanAccessPortal(user model.User) bool {
 	return user.RoleName == constant.RoleTenantOwner || user.RoleName == constant.RoleTenantStaff || user.RoleName == constant.RoleVenueStaff
 }
 
+func ValidatePortalActor(user model.User, ownerOnly bool) error {
+	if user.Status != constant.AccountStatusActive || !CanAccessPortal(user) {
+		return identityException.ErrTenantForbidden
+	}
+
+	if ownerOnly && user.RoleName != constant.RoleTenantOwner {
+		return identityException.ErrTenantOwnerRequired
+	}
+
+	return nil
+}
+
 // PlanRegistrationReview owns the transition decision; the service calls it under a row lock.
 func PlanRegistrationReview(current, decision string) (bool, error) {
 	if decision != constant.OrganizationStatusActive && decision != constant.OrganizationStatusRejected {

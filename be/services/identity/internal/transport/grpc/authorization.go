@@ -2,8 +2,8 @@ package grpc
 
 import (
 	"context"
+	"errors"
 
-	"github.com/kainguyen/badminton-hub/be/services/identity/internal/constant"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/auth"
 	staffDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/staff"
 	tenantDomain "github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/tenant"
@@ -23,7 +23,7 @@ func NewAuthorizer(tokens *auth.TokenManager, staff *staffDomain.Service) *Autho
 	}
 }
 
-// AuthorizeAdmin adapts the current admin check for endpoint authorization callbacks.
+// AuthorizeAdmin verifies current administrative access through the Staff domain.
 func (a *Authorizer) AuthorizeAdmin(ctx context.Context, accessToken string) error {
 	_, err := a.RequireAdmin(ctx, accessToken)
 	return err
@@ -35,16 +35,7 @@ func (a *Authorizer) RequireAdmin(ctx context.Context, accessToken string) (mode
 		return model.Staff{}, identityException.ErrAuthInvalidToken
 	}
 
-	value, err := a.staff.GetStaff(ctx, staffID)
-	if err != nil {
-		return model.Staff{}, err
-	}
-
-	if !value.IsAdmin || value.Status != constant.AccountStatusActive {
-		return model.Staff{}, identityException.ErrStaffForbidden
-	}
-
-	return value, nil
+	return a.staff.RequireAdmin(ctx, staffID)
 }
 
 // RequireTenantActor derives identity from the verified token and the current user record.
@@ -63,12 +54,12 @@ func RequireTenantActor(ctx context.Context, authentication *auth.Service, token
 		return "", identityException.ErrGRPCIdentityUnavailable
 	}
 
-	if user.Status != constant.AccountStatusActive || !tenantDomain.CanAccessPortal(user) {
-		return "", identityException.ErrGRPCTenantAccessDenied
-	}
-
-	if ownerOnly && user.RoleName != constant.RoleTenantOwner {
+	err = tenantDomain.ValidatePortalActor(user, ownerOnly)
+	if errors.Is(err, identityException.ErrTenantOwnerRequired) {
 		return "", identityException.ErrGRPCTenantOwnerRequired
+	}
+	if err != nil {
+		return "", identityException.ErrGRPCTenantAccessDenied
 	}
 
 	return user.ID, nil

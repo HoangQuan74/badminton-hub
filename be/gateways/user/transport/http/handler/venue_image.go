@@ -8,21 +8,17 @@ import (
 	"github.com/kainguyen/badminton-hub/be/gateways/user/transport/exception"
 	request "github.com/kainguyen/badminton-hub/be/platform/http/request"
 	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
-	catalogV1 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v1"
+	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
+	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
 )
 
 const maxImageBytes = 2 * 1024 * 1024
 const maxMultipartBytes = maxImageBytes + 64*1024
 
 func (h *CatalogHandler) UploadVenueImage(c *gin.Context) {
-	if _, err := h.tenantActorID(c); err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusCreated,
-			exception.ImageErrors,
-		)
+	ctx, err := h.rpcContext(c)
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.ImageErrors)
 		return
 	}
 
@@ -44,7 +40,7 @@ func (h *CatalogHandler) UploadVenueImage(c *gin.Context) {
 		return
 	}
 
-	result, err := h.catalog.UploadVenueImage(catalogTenantContext(c), &catalogV1.UploadVenueImageRequest{
+	result, err := h.images.UploadVenueImage(ctx, &catalogV2.UploadVenueImageRequest{
 		VenueId: c.Param("venue_id"),
 		Content: content,
 	})
@@ -63,15 +59,21 @@ func (h *CatalogHandler) UploadVenueImage(c *gin.Context) {
 }
 
 func (h *CatalogHandler) ListPublicVenueImages(c *gin.Context) {
-	result, err := h.catalog.ListPublicVenueImages(request.RPCContext(c, platformService.UserGateway), &catalogV1.ListPublicVenueImagesRequest{VenueId: c.Param("venue_id")})
+	_, err := h.venues.GetPublicVenueByID(request.RPCContext(c, platformService.UserGateway), &identityV1.TenantGetPublicVenueByIDRequest{VenueId: c.Param("venue_id")})
 	if err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-			exception.ImageErrors,
-		)
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.ImageErrors)
+		return
+	}
+
+	ctx, err := h.rpcContext(c)
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.ImageErrors)
+		return
+	}
+
+	result, err := h.images.ListVenueImages(ctx, &catalogV2.ListVenueImagesRequest{VenueId: c.Param("venue_id")})
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.ImageErrors)
 		return
 	}
 
@@ -79,18 +81,13 @@ func (h *CatalogHandler) ListPublicVenueImages(c *gin.Context) {
 }
 
 func (h *CatalogHandler) ListTenantVenueImages(c *gin.Context) {
-	if _, err := h.tenantActorID(c); err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-			exception.ImageErrors,
-		)
+	ctx, err := h.rpcContext(c)
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.ImageErrors)
 		return
 	}
 
-	result, err := h.catalog.ListTenantVenueImages(catalogTenantContext(c), &catalogV1.ListTenantVenueImagesRequest{VenueId: c.Param("venue_id")})
+	result, err := h.images.ListTenantVenueImages(ctx, &catalogV2.ListTenantVenueImagesRequest{VenueId: c.Param("venue_id")})
 	if err != nil {
 		exception.WriteGRPC(
 			c,
@@ -106,27 +103,38 @@ func (h *CatalogHandler) ListTenantVenueImages(c *gin.Context) {
 }
 
 func (h *CatalogHandler) GetPublicVenueImage(c *gin.Context) {
-	result, err := h.catalog.GetPublicVenueImage(request.RPCContext(c, platformService.UserGateway), &catalogV1.GetVenueImageRequest{ImageId: c.Param("image_id")})
-	writeImage(
-		c,
-		result,
-		err,
-	)
-}
-
-func (h *CatalogHandler) GetTenantVenueImage(c *gin.Context) {
-	if _, err := h.tenantActorID(c); err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-			exception.ImageErrors,
-		)
+	ctx, err := h.rpcContext(c)
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.ImageErrors)
 		return
 	}
 
-	result, err := h.catalog.GetTenantVenueImage(catalogTenantContext(c), &catalogV1.GetVenueImageRequest{ImageId: c.Param("image_id")})
+	requestImage := &catalogV2.GetVenueImageRequest{ImageId: c.Param("image_id")}
+	metadata, err := h.images.GetVenueImageMetadata(ctx, requestImage)
+	if err != nil {
+		writeImage(c, nil, err)
+		return
+	}
+
+	_, err = h.venues.GetPublicVenueByID(request.RPCContext(c, platformService.UserGateway), &identityV1.TenantGetPublicVenueByIDRequest{VenueId: metadata.GetImage().GetVenueId()})
+	if err != nil {
+		writeImage(c, nil, err)
+		return
+	}
+
+	// Fetch content only after the owner confirms current public visibility.
+	result, err := h.images.GetVenueImageContent(ctx, requestImage)
+	writeImage(c, result, err)
+}
+
+func (h *CatalogHandler) GetTenantVenueImage(c *gin.Context) {
+	ctx, err := h.rpcContext(c)
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.ImageErrors)
+		return
+	}
+
+	result, err := h.images.GetTenantVenueImage(ctx, &catalogV2.GetVenueImageRequest{ImageId: c.Param("image_id")})
 	writeImage(
 		c,
 		result,
@@ -134,7 +142,9 @@ func (h *CatalogHandler) GetTenantVenueImage(c *gin.Context) {
 	)
 }
 
-func writeImage(c *gin.Context, result *catalogV1.VenueImageContentResponse, err error) {
+func writeImage(c *gin.Context, result *catalogV2.VenueImageContentResponse, err error) {
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Cache-Control", "no-store")
 	if err != nil {
 		exception.WriteGRPC(
 			c,
@@ -146,8 +156,6 @@ func writeImage(c *gin.Context, result *catalogV1.VenueImageContentResponse, err
 		return
 	}
 
-	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("Cache-Control", "no-store")
 	c.Data(
 		http.StatusOK,
 		result.GetContentType(),
@@ -155,7 +163,7 @@ func writeImage(c *gin.Context, result *catalogV1.VenueImageContentResponse, err
 	)
 }
 
-func imageResponses(items []*catalogV1.VenueImage, tenant bool) []gin.H {
+func imageResponses(items []*catalogV2.VenueImage, tenant bool) []gin.H {
 	result := make([]gin.H, 0, len(items))
 	for _, item := range items {
 		result = append(result, imageResponse(item, tenant))
@@ -164,7 +172,7 @@ func imageResponses(items []*catalogV1.VenueImage, tenant bool) []gin.H {
 	return result
 }
 
-func imageResponse(item *catalogV1.VenueImage, tenant bool) gin.H {
+func imageResponse(item *catalogV2.VenueImage, tenant bool) gin.H {
 	prefix := "/api/v1/venue-images/"
 	if tenant {
 		prefix = "/api/v1/tenant/venue-images/"

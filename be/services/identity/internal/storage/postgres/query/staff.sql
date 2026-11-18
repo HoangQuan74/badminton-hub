@@ -99,3 +99,9 @@ RETURNING m.organization_id,m.user_id,m.role,m.status;
 
 -- name: DeactivateMemberVenues :exec
 UPDATE identity.venue_staff SET status = 'INACTIVE' WHERE organization_id = $1 AND user_id = $2;
+
+-- name: GetStaffPasswordHash :one
+SELECT password_hash FROM identity.users WHERE id = $1;
+
+-- name: UpdateStaffPassword :exec
+UPDATE identity.users SET password_hash = $2, updated_at = NOW() WHERE id = $1;

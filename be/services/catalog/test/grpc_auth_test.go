@@ -2,102 +2,107 @@ package test
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
+	"net"
 	"testing"
+	"time"
 
-	"github.com/kainguyen/badminton-hub/be/services/catalog/internal/domain/catalog"
-	"github.com/kainguyen/badminton-hub/be/services/catalog/internal/model"
-	cataloggrpc "github.com/kainguyen/badminton-hub/be/services/catalog/internal/transport/grpc/catalog"
-	catalogV1 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v1"
-	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
+	"github.com/kainguyen/badminton-hub/be/platform/grpc/authcontext"
+	courtDomain "github.com/kainguyen/badminton-hub/be/services/catalog/internal/domain/court"
+	courtGRPC "github.com/kainguyen/badminton-hub/be/services/catalog/internal/transport/grpc/court"
+	grpcHelper "github.com/kainguyen/badminton-hub/be/services/catalog/internal/transport/grpc/helper"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
+	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
 )
 
-type identityStub struct {
-	identityV1.IdentityTenantAuthServiceClient
-	userID string
-	roles  []string
-	err    error
-	token  string
-}
-
-func (s *identityStub) GetCurrentUser(_ context.Context, request *identityV1.GetCurrentUserRequest, _ ...grpc.CallOption) (*identityV1.UserResponse, error) {
-	s.token = request.GetAccessToken()
-	if s.err != nil {
-		return nil, s.err
-	}
-	return &identityV1.UserResponse{Id: s.userID, Roles: s.roles}, nil
-}
-
-type actorRepository struct {
-	repositoryStub
-	actor string
-	err   error
-}
-
-func (r *actorRepository) ListTenantVenues(_ context.Context, actor string) ([]model.Venue, error) {
-	r.actor = actor
-	return nil, r.err
-}
-
-func TestTenantGRPCVerifiesTokenAndIgnoresSuppliedActor(t *testing.T) {
-	repository := &actorRepository{}
-	identity := &identityStub{userID: "verified-user"}
-	server := cataloggrpc.NewCatalogServer(catalog.NewService(repository), identity)
-	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer valid-token"))
-	_, err := server.ListTenantVenues(ctx, &catalogV1.ListTenantVenuesRequest{ActorUserId: "forged-user"})
+func newCourtClient(t *testing.T, repository *courtRepositoryStub) (catalogV2.CatalogCourtServiceClient, *authcontext.Codec) {
+	t.Helper()
+	codec, err := authcontext.NewCodec(testContextSecret, "user-gateway", "catalog")
 	if err != nil {
-		t.Fatalf("ListTenantVenues() error = %v", err)
+		t.Fatal(err)
 	}
-	if repository.actor != "verified-user" {
-		t.Fatalf("actor = %q, want verified-user", repository.actor)
+	listener := bufconn.Listen(1024 * 1024)
+	server := grpc.NewServer(grpc.ChainUnaryInterceptor(codec.UnaryServerInterceptor()))
+	catalogV2.RegisterCatalogCourtServiceServer(server, courtGRPC.NewCourtServer(courtDomain.NewService(repository), grpcHelper.NewAuthorizer()))
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(server.Stop)
+	connection, err := grpc.NewClient("passthrough:///catalog-test", grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return listener.Dial() }))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if identity.token != "valid-token" {
-		t.Fatalf("Identity received token %q", identity.token)
+	t.Cleanup(func() { _ = connection.Close(); _ = listener.Close() })
+	return catalogV2.NewCatalogCourtServiceClient(connection), codec
+}
+
+func signedCatalogContext(t *testing.T, codec *authcontext.Codec, snapshot authV1.Snapshot) context.Context {
+	t.Helper()
+	payload, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, err := codec.OutgoingContext(context.Background(), "verified-user", payload, time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ctx
+}
+
+func TestCatalogGRPCUsesAuthenticatedSnapshotAndIgnoresForgedActor(t *testing.T) {
+	repository := &courtRepositoryStub{}
+	client, codec := newCourtClient(t, repository)
+	ctx := signedCatalogContext(t, codec, authV1.Snapshot{Version: authV1.SnapshotVersion, VenueScopes: []authV1.VenueScope{{VenueID: "venue", OrganizationID: "organization", Role: "tenant_owner"}}})
+	ctx = metadata.AppendToOutgoingContext(ctx, "x-user-id", "forged-user", "x-organization-id", "forged-organization")
+	_, err := client.ListTenantCourts(ctx, &catalogV2.ListTenantCourtsRequest{VenueId: "venue"})
+	if err != nil || repository.listOrganization != "organization" || repository.listCalls != 1 {
+		t.Fatalf("verified request: %v repository=%+v", err, repository)
 	}
 }
 
-func TestTenantGRPCFailsClosed(t *testing.T) {
+func TestCatalogGRPCRejectsUntrustedAndIncompleteContext(t *testing.T) {
 	tests := []struct {
-		name        string
-		header      []string
-		identityErr error
-		identityID  string
-		want        codes.Code
+		name    string
+		context func(*testing.T, *authcontext.Codec) context.Context
+		want    codes.Code
 	}{
-		{name: "missing token", want: codes.Unauthenticated},
-		{name: "invalid scheme", header: []string{"Basic value"}, want: codes.Unauthenticated},
-		{name: "multiple tokens", header: []string{"Bearer one", "Bearer two"}, want: codes.Unauthenticated},
-		{name: "invalid token", header: []string{"Bearer invalid"}, identityErr: status.Error(codes.Unauthenticated, "invalid credentials"), want: codes.Unauthenticated},
-		{name: "identity unavailable", header: []string{"Bearer valid"}, identityErr: status.Error(codes.Unavailable, "unavailable"), want: codes.Unavailable},
-		{name: "missing user", header: []string{"Bearer valid"}, want: codes.Unauthenticated},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			repository := &actorRepository{}
-			identity := &identityStub{userID: tt.identityID, err: tt.identityErr}
-			server := cataloggrpc.NewCatalogServer(catalog.NewService(repository), identity)
-			ctx := metadata.NewIncomingContext(context.Background(), metadata.MD{"authorization": tt.header})
-			_, err := server.ListTenantVenues(ctx, &catalogV1.ListTenantVenuesRequest{ActorUserId: "forged-user"})
-			if status.Code(err) != tt.want {
-				t.Fatalf("code = %v, want %v", status.Code(err), tt.want)
+		{name: "missing", context: func(*testing.T, *authcontext.Codec) context.Context { return context.Background() }, want: codes.Unauthenticated},
+		{name: "raw actor headers", context: func(*testing.T, *authcontext.Codec) context.Context {
+			return metadata.NewOutgoingContext(context.Background(), metadata.Pairs("x-user-id", "owner", "authorization", "Bearer fake"))
+		}, want: codes.Unauthenticated},
+		{name: "forged signature", context: func(t *testing.T, _ *authcontext.Codec) context.Context {
+			codec, err := authcontext.NewCodec("wrong-context-signing-key-with-32-characters", "user-gateway", "catalog")
+			if err != nil {
+				t.Fatal(err)
 			}
-			if repository.actor != "" {
-				t.Fatalf("repository called with actor %q", repository.actor)
+			return signedCatalogContext(t, codec, authV1.Snapshot{Version: authV1.SnapshotVersion})
+		}, want: codes.Unauthenticated},
+		{name: "wrong audience", context: func(t *testing.T, _ *authcontext.Codec) context.Context {
+			codec, err := authcontext.NewCodec(testContextSecret, "user-gateway", "other-service")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return signedCatalogContext(t, codec, authV1.Snapshot{Version: authV1.SnapshotVersion})
+		}, want: codes.Unauthenticated},
+		{name: "missing snapshot version", context: func(t *testing.T, codec *authcontext.Codec) context.Context {
+			return signedCatalogContext(t, codec, authV1.Snapshot{})
+		}, want: codes.Unauthenticated},
+		{name: "missing venue grant", context: func(t *testing.T, codec *authcontext.Codec) context.Context {
+			return signedCatalogContext(t, codec, authV1.Snapshot{Version: authV1.SnapshotVersion})
+		}, want: codes.PermissionDenied},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			repository := &courtRepositoryStub{}
+			client, codec := newCourtClient(t, repository)
+			_, err := client.ListTenantCourts(test.context(t, codec), &catalogV2.ListTenantCourtsRequest{VenueId: "venue"})
+			if status.Code(err) != test.want || repository.listCalls != 0 {
+				t.Fatalf("error=%v calls=%d", err, repository.listCalls)
 			}
 		})
-	}
-}
-
-func TestGRPCDoesNotExposeDatabaseError(t *testing.T) {
-	repository := &actorRepository{err: errors.New("database credentials or query")}
-	server := cataloggrpc.NewCatalogServer(catalog.NewService(repository), &identityStub{userID: "verified-user"})
-	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer valid"))
-	_, err := server.ListTenantVenues(ctx, &catalogV1.ListTenantVenuesRequest{})
-	if status.Code(err) != codes.Internal || status.Convert(err).Message() != "catalog operation failed" {
-		t.Fatalf("error = %v", err)
 	}
 }

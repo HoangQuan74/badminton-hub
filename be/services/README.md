@@ -27,7 +27,7 @@ database connection when it needs physical separation.
 | Service | Current implementation | State owner |
 | --- | --- | --- |
 | `identity` | Accounts, auth, sessions, tenant/venue directory, staff, roles, permissions | Identity PostgreSQL schema |
-| `catalog` | Courts, image metadata, scoped directory calls to Identity | Catalog PostgreSQL schema and private object storage |
+| `catalog` | Courts, image metadata, local authorization snapshot enforcement | Catalog PostgreSQL schema and private object storage |
 | `socket` | Authenticated gRPC stream and Redis Pub/Sub fan-out behind Socket Gateway | No durable business state |
 | `consumer` | Kafka configuration validation; event handling remains planned | No business state |
 | `booking` | Module scaffold for booking and availability rules | Future Booking state |

@@ -11,6 +11,7 @@ type User struct {
 	FullName     string
 	Phone        string
 	Status       AccountStatus
+	RoleID       string
 	RoleName     string
 	IsAdmin      bool
 	CreatedAt    time.Time

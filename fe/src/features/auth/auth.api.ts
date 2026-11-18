@@ -1,8 +1,8 @@
 import { BuiltinRole } from '@/constants/domain'
-import { http, publicHttp } from '@/lib/http'
+import { http, publicHttp, refreshSession } from '@/lib/http'
 import { portal } from '@/app/portal'
 import { tokenStorage } from './auth.storage'
-import type { AdminAuthResponse, AuthResponse, LoginPayload, MeResponse, RefreshResponse, RegisterPayload, User } from './auth.types'
+import type { AdminAuthResponse, AuthResponse, LoginPayload, MeResponse, RegisterPayload, User } from './auth.types'
 
 const authPrefix = portal === 'admin' ? '/api/v1/admin/auth' : portal === 'tenant' ? '/api/v1/tenant/auth' : '/api/v1/auth'
 const mePath = portal === 'admin' ? '/api/v1/admin/me' : portal === 'tenant' ? '/api/v1/tenant/me' : '/api/v1/me'
@@ -49,10 +49,6 @@ export const authApi = {
     if (refreshToken) await publicHttp.post<void>(`${authPrefix}/logout`, { refresh_token: refreshToken })
   },
   async refresh() {
-    const { data } = await publicHttp.post<RefreshResponse>(`${authPrefix}/refresh`, {
-      refresh_token: tokenStorage.refresh()
-    })
-    tokenStorage.save(data.tokens)
-    return data.tokens
+    return refreshSession()
   }
 }

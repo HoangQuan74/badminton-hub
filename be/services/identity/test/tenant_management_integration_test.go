@@ -13,6 +13,7 @@ import (
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/auth"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/staff"
 	staffPostgres "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/staff"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -42,7 +43,7 @@ func TestTenantRegistrationApprovalVenueAndStaffLifecycle(t *testing.T) {
 	venueClient := identityV1.NewIdentityVenueServiceClient(connection)
 	staffClient := identityV1.NewIdentityStaffServiceClient(connection)
 	owner := tenantCreateTestUser(t, pool)
-	ownerToken, _, err := tokens.NewAccessToken(owner.ID)
+	ownerToken, _, err := tokens.NewAccessToken(owner.ID, authV1.Snapshot{Version: authV1.SnapshotVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func TestTenantRegistrationApprovalVenueAndStaffLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	adminToken, _, err := tokens.NewAccessToken(admin.ID)
+	adminToken, _, err := tokens.NewAccessToken(admin.ID, authV1.Snapshot{Version: authV1.SnapshotVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,7 @@ func TestTenantRegistrationApprovalVenueAndStaffLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	memberToken, _, err := tokens.NewAccessToken(member.ID)
+	memberToken, _, err := tokens.NewAccessToken(member.ID, authV1.Snapshot{Version: authV1.SnapshotVersion})
 	if err != nil {
 		t.Fatal(err)
 	}

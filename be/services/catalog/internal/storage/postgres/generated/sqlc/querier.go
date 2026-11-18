@@ -17,7 +17,7 @@ type Querier interface {
 	GetCourt(ctx context.Context, id uuid.UUID) (GetCourtRow, error)
 	GetVenueImage(ctx context.Context, id uuid.UUID) (CatalogVenueImage, error)
 	IdentityCutoverReady(ctx context.Context) (bool, error)
-	// The caller verifies tenant/venue scope with Identity before using these queries.
+	// The domain verifies tenant/venue scope from authenticated claims before these queries.
 	ListCourtsByVenue(ctx context.Context, arg ListCourtsByVenueParams) ([]ListCourtsByVenueRow, error)
 	ListVenueImages(ctx context.Context, venueID uuid.UUID) ([]CatalogVenueImage, error)
 	UpdateCourt(ctx context.Context, arg UpdateCourtParams) (UpdateCourtRow, error)

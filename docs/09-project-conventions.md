@@ -298,6 +298,26 @@ internal/transport/grpc/<module>/
 Platform owns gRPC lifecycle, metadata, status mapping, and endpoint mechanics.
 Business permissions and response semantics remain in the service.
 
+### Authorization snapshots and service calls
+
+- Identity owns the versioned authorization snapshot and issues it at login and
+  refresh. Grant changes reach Catalog on refresh/expiry.
+- Gateway verifies access-token signature, issuer, audience, expiry and snapshot
+  version before signing delegated context. Catalog verifies that context and
+  makes resource decisions locally in domain services.
+- Use separate access-token and internal-context keys. Never authorize from raw
+  actor/role headers, request IDs or an unsigned service name.
+- Venue data remains in Identity. Gateway composes venue/court responses; Catalog
+  has no Identity authorization adapter or cross-schema reads.
+- Add a service client only for a concrete owner-controlled business operation.
+  Define its narrow port in the consuming domain and implement it outside domain.
+  Propagate cancellation, bounded deadlines and explicit dependency errors.
+- Share helpers only when multiple real consumers need them. Keep resource-only
+  conversion in its response file. Do not add wrappers that only rename calls.
+
+See [service communication plan](tasks/service-communication.md) for credential,
+contract-cutover, retry and rollout phases.
+
 ## Error ownership
 
 Each service owns a single `internal/exception/` package. Split files by module

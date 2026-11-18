@@ -3,17 +3,17 @@ package http
 import (
 	"context"
 
-	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
-
 	"github.com/gin-gonic/gin"
 	userConfig "github.com/kainguyen/badminton-hub/be/gateways/user/config"
 	userDocs "github.com/kainguyen/badminton-hub/be/gateways/user/docs"
 	handler "github.com/kainguyen/badminton-hub/be/gateways/user/transport/http/handler"
+	"github.com/kainguyen/badminton-hub/be/platform/grpc/authcontext"
 	grpcClient "github.com/kainguyen/badminton-hub/be/platform/grpc/client"
 	httpContext "github.com/kainguyen/badminton-hub/be/platform/http/context"
 	httpMiddleware "github.com/kainguyen/badminton-hub/be/platform/http/middleware"
 	"github.com/kainguyen/badminton-hub/be/platform/metrics"
-	catalogV1 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v1"
+	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
+	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
 )
 
@@ -46,7 +46,18 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 	handler.RegisterVenue(engine, identityV1.NewIdentityVenueServiceClient(connection))
 	handler.RegisterStaff(engine, identityV1.NewIdentityStaffServiceClient(connection))
 	handler.RegisterTenantAuth(engine, identityV1.NewIdentityTenantAuthServiceClient(connection))
-	handler.RegisterCatalog(engine, identityV1.NewIdentityTenantAuthServiceClient(connection), catalogV1.NewCatalogServiceClient(catalogConnection))
+	contextCodec, err := authcontext.NewCodec(dependencies.Config.CatalogContextSecret, platformService.UserGateway, platformService.Catalog)
+	if err != nil {
+		return nil, err
+	}
+	handler.RegisterCatalog(engine, handler.CatalogDependencies{
+		Venues:       identityV1.NewIdentityVenueServiceClient(connection),
+		Courts:       catalogV2.NewCatalogCourtServiceClient(catalogConnection),
+		Images:       catalogV2.NewCatalogImageServiceClient(catalogConnection),
+		JWTSecret:    dependencies.Config.JWTSecret,
+		ContextCodec: contextCodec,
+		Timeout:      dependencies.Config.DependencyTimeout,
+	})
 
 	engine.GET("/health", health)
 	engine.GET("/ready", ready)

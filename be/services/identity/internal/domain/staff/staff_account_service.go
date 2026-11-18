@@ -2,10 +2,8 @@ package staff
 
 import (
 	"context"
-	"strings"
+	"errors"
 
-	"github.com/google/uuid"
-	"github.com/kainguyen/badminton-hub/be/services/identity/internal/constant"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/auth"
 	identityException "github.com/kainguyen/badminton-hub/be/services/identity/internal/exception"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/model"
@@ -13,83 +11,46 @@ import (
 )
 
 type AccountService struct {
-	repository StaffAccountRepository
-	tokens     *auth.TokenManager
+	repository     StaffAccountRepository
+	authentication *auth.Service
 }
 
-func NewAccountService(repository StaffAccountRepository, tokens *auth.TokenManager) *AccountService {
-	return &AccountService{
-		repository: repository,
-		tokens:     tokens,
-	}
+func NewAccountService(repository StaffAccountRepository, authentication *auth.Service) *AccountService {
+	return &AccountService{repository: repository, authentication: authentication}
 }
 
 func (s *AccountService) Login(ctx context.Context, email, password string) (model.Staff, model.TokenPair, error) {
-	credentials, err := s.repository.FindStaffCredentialsByEmail(ctx, strings.TrimSpace(email))
-	if err != nil || !security.ComparePassword(credentials.PasswordHash, password) {
+	principal, tokens, err := s.authentication.Login(ctx, auth.LoginInput{Email: email, Password: password})
+	if errors.Is(err, identityException.ErrAuthWrongPortal) {
 		return model.Staff{}, model.TokenPair{}, identityException.ErrAuthInvalidCredentials
 	}
-
-	if credentials.Staff.Status != constant.AccountStatusActive {
-		return model.Staff{}, model.TokenPair{}, identityException.ErrAuthUserInactive
-	}
-
-	// Prepare tokens only after the staff account has been admitted.
-	tokens, session, err := s.tokens.NewSession(credentials.Staff.ID)
 	if err != nil {
 		return model.Staff{}, model.TokenPair{}, err
 	}
 
-	// Persist the hashed session before exposing credentials to the caller.
-	if err := s.repository.CreateStaffSession(ctx, session); err != nil {
-		return model.Staff{}, model.TokenPair{}, err
+	staff := model.Staff{
+		ID:        principal.ID,
+		Email:     principal.Email,
+		FullName:  principal.FullName,
+		Status:    string(principal.Status),
+		IsAdmin:   principal.IsAdmin,
+		RoleID:    principal.RoleID,
+		RoleName:  principal.RoleName,
+		CreatedAt: principal.CreatedAt,
 	}
-
-	return credentials.Staff, tokens, nil
+	return staff, tokens, nil
 }
 
-func (s *AccountService) Refresh(ctx context.Context, token string) (model.TokenPair, error) {
-	if token == "" {
+func (s *AccountService) Refresh(ctx context.Context, refreshToken string) (model.TokenPair, error) {
+	tokens, err := s.authentication.Refresh(ctx, refreshToken)
+	if errors.Is(err, identityException.ErrAuthWrongPortal) {
 		return model.TokenPair{}, identityException.ErrAuthInvalidToken
 	}
-
-	raw, hash, expiry, err := s.tokens.NewRefreshToken()
-	if err != nil {
-		return model.TokenPair{}, err
-	}
-
-	userID, err := s.repository.RotateStaffSession(
-		ctx,
-		auth.HashRefreshToken(token),
-		model.Session{
-			ID:        uuid.NewString(),
-			TokenHash: hash,
-			ExpiresAt: expiry,
-		},
-	)
-	if err != nil {
-		return model.TokenPair{}, err
-	}
-
-	access, accessExpiry, err := s.tokens.NewAccessToken(userID)
-	if err != nil {
-		return model.TokenPair{}, err
-	}
-
-	return model.TokenPair{
-		AccessToken:      access,
-		RefreshToken:     raw,
-		AccessExpiresAt:  accessExpiry,
-		RefreshExpiresAt: expiry,
-	}, nil
+	return tokens, err
 }
 
-func (s *AccountService) Logout(ctx context.Context, token string) error {
-	if token == "" {
-		return identityException.ErrAuthInvalidToken
-	}
-
-	return s.repository.RevokeStaffSession(ctx, auth.HashRefreshToken(token))
+func (s *AccountService) Logout(ctx context.Context, refreshToken string) error {
+	return s.authentication.Logout(ctx, refreshToken)
 }
 
 func (s *AccountService) ChangePassword(ctx context.Context, userID, current, next string) error {

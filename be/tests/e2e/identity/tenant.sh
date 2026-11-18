@@ -20,6 +20,7 @@ trap cleanup EXIT
 docker compose -p "$project_name" -f "$compose_file" up -d --wait postgres
 docker compose -p "$project_name" -f "$compose_file" run --rm migrate
 db_address="$(docker compose -p "$project_name" -f "$compose_file" port postgres 5432)"
+export TEST_IDENTITY_JWT_SECRET="onboard-e2e-only-secret-change-before-production"
 export TEST_IDENTITY_DATABASE_URL="postgres://onboard_test:onboard_test_local@$db_address/onboard_test?sslmode=disable"
 
 # Verify persistence, authorization, concurrency, expiry, and rollback first.
@@ -27,7 +28,7 @@ cd "$repo_root/be/services/identity"
 go test -race -count=1 ./...
 go build -o "$run_dir/identity" ./cmd/identity
 IDENTITY_DATABASE_URL="$TEST_IDENTITY_DATABASE_URL" \
-IDENTITY_JWT_SECRET="onboard-e2e-only-secret-change-before-production" \
+IDENTITY_JWT_SECRET="$TEST_IDENTITY_JWT_SECRET" \
 IDENTITY_GRPC_ADDR="127.0.0.1:0" \
   "$run_dir/identity" >"$run_dir/identity.log" 2>&1 &
 identity_pid=$!

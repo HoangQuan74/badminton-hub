@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/kainguyen/badminton-hub/be/gateways/user/transport/http/handler"
+	"github.com/kainguyen/badminton-hub/be/platform/grpc/authcontext"
 	grpcClient "github.com/kainguyen/badminton-hub/be/platform/grpc/client"
 	httpContext "github.com/kainguyen/badminton-hub/be/platform/http/context"
 	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
@@ -37,7 +38,14 @@ func TestTenantCreateHTTPThroughIdentityAndPostgres(t *testing.T) {
 	authClient := identityV1.NewIdentityAuthServiceClient(connection)
 	handler.RegisterAuth(router, authClient)
 	handler.RegisterTenantAuth(router, identityV1.NewIdentityTenantAuthServiceClient(connection))
-	handler.RegisterCatalog(router, identityV1.NewIdentityTenantAuthServiceClient(connection), &catalogClient{})
+	contextCodec, err := authcontext.NewCodec(gatewayTestContextSecret, platformService.UserGateway, platformService.Catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler.RegisterCatalog(router, handler.CatalogDependencies{
+		Venues: identityV1.NewIdentityVenueServiceClient(connection), Courts: &catalogClient{}, Images: &imageCatalogClient{},
+		JWTSecret: os.Getenv("TEST_IDENTITY_JWT_SECRET"), ContextCodec: contextCodec, Timeout: 5 * time.Second,
+	})
 	handler.RegisterVenue(router, identityV1.NewIdentityVenueServiceClient(connection))
 	handler.RegisterStaff(router, identityV1.NewIdentityStaffServiceClient(connection))
 	handler.RegisterTenant(router, identityV1.NewIdentityTenantServiceClient(connection), 5*time.Second)

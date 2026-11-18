@@ -23,7 +23,7 @@ import (
 
 func tenantCreateTestUser(t *testing.T, pool *pgxpool.Pool) model.User {
 	t.Helper()
-	service := userDomain.NewRegistrationService(userPostgres.NewRepository(pool), auth.NewTokenManager("owner-test-secret", time.Minute, time.Hour))
+	service := userDomain.NewRegistrationService(userPostgres.NewRepository(pool), auth.NewTokenManager("identity-test-secret-with-at-least-32-characters", time.Minute, time.Hour))
 	user, _, err := service.RegisterUser(context.Background(), userDomain.RegisterInput{Email: uuid.NewString() + "@example.test", Password: "test-password", FullName: "Owner test"})
 	if err != nil {
 		t.Fatal(err)

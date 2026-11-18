@@ -7,7 +7,7 @@ import (
 	"github.com/kainguyen/badminton-hub/be/gateways/user/transport/exception"
 	request "github.com/kainguyen/badminton-hub/be/platform/http/request"
 	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
-	catalogV1 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v1"
+	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
 )
 
@@ -26,58 +26,34 @@ type updateVenueRequest struct {
 }
 
 func (h *CatalogHandler) GetPublicVenue(c *gin.Context) {
-	result, err := h.catalog.GetPublicVenue(request.RPCContext(c, platformService.UserGateway), &catalogV1.GetPublicVenueRequest{Slug: c.Param("venue_id")})
-	exception.WriteGRPC(
-		c,
-		result,
-		err,
-		http.StatusOK,
-		exception.VenueErrors,
-	)
+	venue, err := h.venues.GetPublicVenue(request.RPCContext(c, platformService.UserGateway), &identityV1.TenantGetPublicVenueRequest{Slug: c.Param("venue_id")})
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.VenueErrors)
+		return
+	}
+
+	h.writeVenueDetail(c, venue.GetVenue(), true)
 }
 
 func (h *CatalogHandler) GetTenantVenue(c *gin.Context) {
-	if _, err := h.tenantActorID(c); err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-			exception.VenueErrors,
-		)
+	venue, err := h.venues.AuthorizeVenue(request.RPCContext(c, platformService.UserGateway), &identityV1.TenantAuthorizeVenueRequest{AccessToken: request.BearerToken(c), VenueId: c.Param("venue_id")})
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.VenueErrors)
 		return
 	}
 
-	result, err := h.catalog.GetTenantVenue(catalogTenantContext(c), &catalogV1.GetTenantVenueRequest{VenueId: c.Param("venue_id")})
-	exception.WriteGRPC(
-		c,
-		result,
-		err,
-		http.StatusOK,
-		exception.VenueErrors,
-	)
+	h.writeVenueDetail(c, venue.GetVenue(), false)
 }
 
 func (h *CatalogHandler) GetTenantCourt(c *gin.Context) {
-	if _, err := h.tenantActorID(c); err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-			exception.CourtErrors,
-		)
+	ctx, err := h.rpcContext(c)
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.CourtErrors)
 		return
 	}
 
-	result, err := h.catalog.GetTenantCourt(catalogTenantContext(c), &catalogV1.GetTenantCourtRequest{CourtId: c.Param("court_id")})
-	exception.WriteGRPC(
-		c,
-		result,
-		err,
-		http.StatusOK,
-		exception.CourtErrors,
-	)
+	result, err := h.courts.GetTenantCourt(ctx, &catalogV2.GetTenantCourtRequest{CourtId: c.Param("court_id")})
+	exception.WriteGRPC(c, result, err, http.StatusOK, exception.CourtErrors)
 }
 
 type VenueHandler struct {

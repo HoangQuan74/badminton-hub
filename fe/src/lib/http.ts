@@ -18,15 +18,25 @@ http.interceptors.request.use((config) => {
 })
 
 type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean }
-let refreshPromise: Promise<string> | null = null
+let refreshPromise: Promise<RefreshResponse['tokens']> | null = null
 
-async function refreshAccessToken() {
+async function rotateSession() {
   const refreshToken = tokenStorage.refresh()
   if (!refreshToken) throw new Error('Missing refresh token')
   const authPrefix = portal === 'admin' ? '/api/v1/admin/auth' : portal === 'tenant' ? '/api/v1/tenant/auth' : '/api/v1/auth'
   const { data } = await publicHttp.post<RefreshResponse>(`${authPrefix}/refresh`, { refresh_token: refreshToken })
   tokenStorage.save(data.tokens)
-  return data.tokens.access_token
+  return data.tokens
+}
+
+export function refreshSession() {
+  refreshPromise ??= rotateSession().finally(() => { refreshPromise = null })
+  return refreshPromise
+}
+
+export async function refreshAccessToken() {
+  const tokens = await refreshSession()
+  return tokens.access_token
 }
 
 http.interceptors.response.use(
@@ -37,8 +47,7 @@ http.interceptors.response.use(
 
     request._retry = true
     try {
-      refreshPromise ??= refreshAccessToken().finally(() => { refreshPromise = null })
-      const accessToken = await refreshPromise
+      const accessToken = await refreshAccessToken()
       request.headers.Authorization = `Bearer ${accessToken}`
       return http(request)
     } catch {

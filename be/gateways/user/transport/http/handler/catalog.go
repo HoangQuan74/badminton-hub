@@ -1,21 +1,33 @@
 package handler
 
 import (
-	"context"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/kainguyen/badminton-hub/be/gateways/user/transport/exception"
+	accessMiddleware "github.com/kainguyen/badminton-hub/be/gateways/user/transport/http/middleware"
+	"github.com/kainguyen/badminton-hub/be/platform/grpc/authcontext"
 	request "github.com/kainguyen/badminton-hub/be/platform/http/request"
 	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
-	catalogV1 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v1"
+	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
-	"google.golang.org/grpc/metadata"
 )
 
+type CatalogDependencies struct {
+	Venues       identityV1.IdentityVenueServiceClient
+	Courts       catalogV2.CatalogCourtServiceClient
+	Images       catalogV2.CatalogImageServiceClient
+	JWTSecret    string
+	ContextCodec *authcontext.Codec
+	Timeout      time.Duration
+}
+
 type CatalogHandler struct {
-	identity identityV1.IdentityTenantAuthServiceClient
-	catalog  catalogV1.CatalogServiceClient
+	venues       identityV1.IdentityVenueServiceClient
+	courts       catalogV2.CatalogCourtServiceClient
+	images       catalogV2.CatalogImageServiceClient
+	contextCodec *authcontext.Codec
 }
 
 type courtRequest struct {
@@ -24,20 +36,20 @@ type courtRequest struct {
 	Status              string `json:"status"`
 }
 
-func RegisterCatalog(engine *gin.Engine, identity identityV1.IdentityTenantAuthServiceClient, catalog catalogV1.CatalogServiceClient) {
-	handler := &CatalogHandler{
-		identity: identity,
-		catalog:  catalog,
-	}
+func RegisterCatalog(engine *gin.Engine, dependencies CatalogDependencies) {
+	handler := &CatalogHandler{venues: dependencies.Venues, courts: dependencies.Courts, images: dependencies.Images, contextCodec: dependencies.ContextCodec}
+	authentication := accessMiddleware.NewAccessTokenAuthenticator(dependencies.JWTSecret)
+	routes := engine.Group("")
+	routes.Use(catalogRequestBudget(dependencies.Timeout))
 
-	engine.GET("/api/v1/venues", handler.ListPublicVenues)
-	engine.GET("/api/v1/venues/:venue_id", handler.GetPublicVenue)
-	engine.GET("/api/v1/venues/:venue_id/courts", handler.ListPublicVenueCourts)
-	engine.GET("/api/v1/venues/:venue_id/images", handler.ListPublicVenueImages)
-	engine.GET("/api/v1/venue-images/:image_id", handler.GetPublicVenueImage)
+	routes.GET("/api/v1/venues", handler.ListPublicVenues)
+	routes.GET("/api/v1/venues/:venue_id", handler.GetPublicVenue)
+	routes.GET("/api/v1/venues/:venue_id/courts", handler.ListPublicVenueCourts)
+	routes.GET("/api/v1/venues/:venue_id/images", handler.ListPublicVenueImages)
+	routes.GET("/api/v1/venue-images/:image_id", handler.GetPublicVenueImage)
 
-	tenant := engine.Group("/api/v1/tenant")
-	tenant.Use(requireTenantBearer)
+	tenant := routes.Group("/api/v1/tenant")
+	tenant.Use(authentication.RequireAccessToken)
 	tenant.GET("/venues", handler.ListTenantVenues)
 	tenant.GET("/venues/:venue_id", handler.GetTenantVenue)
 	tenant.GET("/courts/:court_id", handler.GetTenantCourt)
@@ -60,63 +72,50 @@ func requireTenantBearer(c *gin.Context) {
 }
 
 func (h *CatalogHandler) ListPublicVenues(c *gin.Context) {
-	result, err := h.catalog.ListPublicVenues(request.RPCContext(c, platformService.UserGateway), &catalogV1.ListPublicVenuesRequest{})
-	exception.WriteGRPC(
-		c,
-		result,
-		err,
-		http.StatusOK,
-		exception.VenueErrors,
-	)
-}
+	venues, err := h.venues.ListPublicVenues(request.RPCContext(c, platformService.UserGateway), &identityV1.TenantListPublicVenuesRequest{})
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.VenueErrors)
+		return
+	}
 
-func (h *CatalogHandler) ListPublicVenueCourts(c *gin.Context) {
-	result, err := h.catalog.ListPublicVenueCourts(request.RPCContext(c, platformService.UserGateway), &catalogV1.ListPublicVenueCourtsRequest{VenueId: c.Param("venue_id")})
-	exception.WriteGRPC(
-		c,
-		result,
-		err,
-		http.StatusOK,
-		exception.VenueErrors,
-	)
+	h.writeVenueList(c, venues.GetItems(), true)
 }
 
 func (h *CatalogHandler) ListTenantVenues(c *gin.Context) {
-	actorID, err := h.tenantActorID(c)
+	venues, err := h.venues.ListVenues(request.RPCContext(c, platformService.UserGateway), &identityV1.TenantListVenuesRequest{AccessToken: request.BearerToken(c)})
 	if err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-		)
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.VenueErrors)
 		return
 	}
 
-	result, err := h.catalog.ListTenantVenues(catalogTenantContext(c), &catalogV1.ListTenantVenuesRequest{ActorUserId: actorID})
-	exception.WriteGRPC(
-		c,
-		result,
-		err,
-		http.StatusOK,
-	)
+	h.writeVenueList(c, venues.GetItems(), false)
+}
+
+func (h *CatalogHandler) ListPublicVenueCourts(c *gin.Context) {
+	venue, err := h.venues.GetPublicVenueByID(request.RPCContext(c, platformService.UserGateway), &identityV1.TenantGetPublicVenueByIDRequest{VenueId: c.Param("venue_id")})
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.VenueErrors)
+		return
+	}
+
+	ctx, err := h.rpcContext(c)
+	if err != nil {
+		exception.WriteGRPC(c, nil, err, http.StatusOK, exception.VenueErrors)
+		return
+	}
+	result, err := h.courts.ListActiveVenueCourts(ctx, &catalogV2.ListActiveVenueCourtsRequest{VenueId: venue.GetVenue().GetId(), OrganizationId: venue.GetVenue().GetOrganizationId()})
+	exception.WriteGRPC(c, result, err, http.StatusOK, exception.VenueErrors)
 }
 
 func (h *CatalogHandler) ListTenantCourts(c *gin.Context) {
-	actorID, err := h.tenantActorID(c)
+	ctx, err := h.rpcContext(c)
 	if err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-		)
+		exception.WriteGRPC(c, nil, err, http.StatusOK)
 		return
 	}
 
-	result, err := h.catalog.ListTenantCourts(catalogTenantContext(c), &catalogV1.ListTenantCourtsRequest{
-		ActorUserId: actorID,
-		VenueId:     c.Param("venue_id"),
+	result, err := h.courts.ListTenantCourts(ctx, &catalogV2.ListTenantCourtsRequest{
+		VenueId: c.Param("venue_id"),
 	})
 	exception.WriteGRPC(
 		c,
@@ -132,19 +131,13 @@ func (h *CatalogHandler) CreateCourt(c *gin.Context) {
 		return
 	}
 
-	actorID, err := h.tenantActorID(c)
+	ctx, err := h.rpcContext(c)
 	if err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-		)
+		exception.WriteGRPC(c, nil, err, http.StatusOK)
 		return
 	}
 
-	result, err := h.catalog.CreateCourt(catalogTenantContext(c), &catalogV1.CreateCourtRequest{
-		ActorUserId:         actorID,
+	result, err := h.courts.CreateCourt(ctx, &catalogV2.CreateCourtRequest{
 		VenueId:             c.Param("venue_id"),
 		Name:                input.Name,
 		SlotIntervalMinutes: input.SlotIntervalMinutes,
@@ -164,19 +157,13 @@ func (h *CatalogHandler) UpdateCourt(c *gin.Context) {
 		return
 	}
 
-	actorID, err := h.tenantActorID(c)
+	ctx, err := h.rpcContext(c)
 	if err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-		)
+		exception.WriteGRPC(c, nil, err, http.StatusOK)
 		return
 	}
 
-	result, err := h.catalog.UpdateCourt(catalogTenantContext(c), &catalogV1.UpdateCourtRequest{
-		ActorUserId:         actorID,
+	result, err := h.courts.UpdateCourt(ctx, &catalogV2.UpdateCourtRequest{
 		CourtId:             c.Param("court_id"),
 		Name:                input.Name,
 		SlotIntervalMinutes: input.SlotIntervalMinutes,
@@ -192,20 +179,14 @@ func (h *CatalogHandler) UpdateCourt(c *gin.Context) {
 }
 
 func (h *CatalogHandler) ArchiveCourt(c *gin.Context) {
-	actorID, err := h.tenantActorID(c)
+	ctx, err := h.rpcContext(c)
 	if err != nil {
-		exception.WriteGRPC(
-			c,
-			nil,
-			err,
-			http.StatusOK,
-		)
+		exception.WriteGRPC(c, nil, err, http.StatusOK)
 		return
 	}
 
-	result, err := h.catalog.ArchiveCourt(catalogTenantContext(c), &catalogV1.ArchiveCourtRequest{
-		ActorUserId: actorID,
-		CourtId:     c.Param("court_id"),
+	result, err := h.courts.ArchiveCourt(ctx, &catalogV2.ArchiveCourtRequest{
+		CourtId: c.Param("court_id"),
 	})
 	exception.WriteGRPC(
 		c,
@@ -213,28 +194,5 @@ func (h *CatalogHandler) ArchiveCourt(c *gin.Context) {
 		err,
 		http.StatusNoContent,
 		exception.CourtErrors,
-	)
-}
-
-func (h *CatalogHandler) tenantActorID(c *gin.Context) (string, error) {
-	user, err := h.identity.GetCurrentUser(request.RPCContext(c, platformService.UserGateway), &identityV1.GetCurrentUserRequest{AccessToken: request.BearerToken(c)})
-	if err != nil {
-		return "", err
-	}
-
-	if user.GetId() == "" {
-		return "", exception.ErrGRPCTenantUserRequired
-	}
-
-	return user.GetId(), nil
-}
-
-// catalogTenantContext forwards the caller token for service-side verification.
-func catalogTenantContext(c *gin.Context) context.Context {
-	ctx := request.RPCContext(c, platformService.UserGateway)
-	return metadata.AppendToOutgoingContext(
-		ctx,
-		"authorization",
-		"Bearer "+request.BearerToken(c),
 	)
 }

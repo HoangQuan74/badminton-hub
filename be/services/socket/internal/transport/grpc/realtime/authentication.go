@@ -1,18 +1,12 @@
 package realtimegrpc
 
 import (
-	"github.com/golang-jwt/jwt/v5"
-	socketException "github.com/kainguyen/badminton-hub/be/services/socket/internal/exception"
+	signedToken "github.com/kainguyen/badminton-hub/be/platform/security/token"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
 )
 
 // ValidateAccessToken verifies an Identity access token signed with the shared secret.
 func ValidateAccessToken(raw string, secret []byte) bool {
-	claims := new(jwt.RegisteredClaims)
-	token, err := jwt.ParseWithClaims(raw, claims, func(token *jwt.Token) (any, error) {
-		if token.Method != jwt.SigningMethodHS256 {
-			return nil, socketException.ErrInvalidSigningMethod
-		}
-		return secret, nil
-	})
-	return err == nil && token.Valid && claims.Subject != ""
+	_, err := signedToken.Parse(raw, string(secret), authV1.AccessTokenIssuer, authV1.AccessTokenAudience)
+	return err == nil
 }

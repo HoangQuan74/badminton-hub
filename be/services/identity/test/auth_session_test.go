@@ -13,6 +13,7 @@ import (
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/domain/tenant"
 	identityException "github.com/kainguyen/badminton-hub/be/services/identity/internal/exception"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/model"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
 )
 
 type refreshRepository struct {
@@ -36,6 +37,17 @@ type refreshTransaction struct {
 	revocations  int
 	creations    int
 	session      model.Session
+}
+
+func (t *refreshTransaction) GetAuthorizationSource(context.Context, string) (model.AuthorizationSource, error) {
+	return model.AuthorizationSource{Status: string(t.principal.Status), RoleName: t.principal.RoleName}, nil
+}
+
+// Refresh must load grants through its transaction, never through the pool-backed provider.
+type refreshSnapshotProvider struct{ snapshotProvider }
+
+func (refreshSnapshotProvider) Snapshot(context.Context, string) (authV1.Snapshot, error) {
+	panic("refresh requested a separate authorization connection")
 }
 
 func (t *refreshTransaction) LockSessionOwner(context.Context, []byte, time.Time) (string, error) {
@@ -103,8 +115,8 @@ func TestRefreshRejectsAccountBeforeConsumingSession(t *testing.T) {
 				},
 				lookupError: test.lookupError,
 			}
-			tokens := auth.NewTokenManager("test-secret", time.Minute, time.Hour)
-			service := auth.NewService(&refreshRepository{transaction: transaction}, tokens, test.policy)
+			tokens := auth.NewTokenManager("identity-test-secret-with-at-least-32-characters", time.Minute, time.Hour)
+			service := auth.NewService(&refreshRepository{transaction: transaction}, tokens, test.policy, snapshotProvider{})
 			pair, err := service.Refresh(context.Background(), "existing-refresh-token")
 			if !errors.Is(err, test.wantError) {
 				t.Fatalf("refresh error: %v, want %v", err, test.wantError)
@@ -124,9 +136,9 @@ func TestRefreshPreparesMatchingResponseAndStoredSession(t *testing.T) {
 			RoleName: constant.RoleTenantOwner,
 		},
 	}
-	tokens := auth.NewTokenManager("test-secret", time.Minute, time.Hour)
+	tokens := auth.NewTokenManager("identity-test-secret-with-at-least-32-characters", time.Minute, time.Hour)
 	repository := &refreshRepository{transaction: transaction}
-	service := auth.NewService(repository, tokens, tenant.CanAccessPortal)
+	service := auth.NewService(repository, tokens, tenant.CanAccessPortal, refreshSnapshotProvider{})
 	pair, err := service.Refresh(context.Background(), "existing-refresh-token")
 	if err != nil {
 		t.Fatal(err)

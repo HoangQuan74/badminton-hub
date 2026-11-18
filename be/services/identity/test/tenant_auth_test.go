@@ -12,6 +12,7 @@ import (
 	identityException "github.com/kainguyen/badminton-hub/be/services/identity/internal/exception"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/model"
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/security"
+	authV1 "github.com/kainguyen/badminton-hub/contracts/auth/v1"
 )
 
 type tenantAuthRepository struct {
@@ -56,8 +57,8 @@ func TestTenantAuthAccountBoundary(t *testing.T) {
 				ID: "test-user", Email: "test@example.com", PasswordHash: hash,
 				Status: constant.AccountStatusActive, RoleName: test.role, IsAdmin: test.admin,
 			}}
-			tokens := auth.NewTokenManager("test-secret", time.Minute, time.Hour)
-			service := auth.NewService(repository, tokens, tenant.CanAccessPortal)
+			tokens := auth.NewTokenManager("identity-test-secret-with-at-least-32-characters", time.Minute, time.Hour)
+			service := auth.NewService(repository, tokens, tenant.CanAccessPortal, snapshotProvider{})
 			// A caller cannot select the user portal to bypass the tenant boundary.
 			_, _, err := service.Login(context.Background(), auth.LoginInput{
 				Email: "test@example.com", Password: "test-password",
@@ -69,7 +70,7 @@ func TestTenantAuthAccountBoundary(t *testing.T) {
 			} else if !errors.Is(err, identityException.ErrAuthWrongPortal) || repository.sessions != 0 {
 				t.Fatalf("unexpected access: %v, sessions: %d", err, repository.sessions)
 			}
-			access, _, err := tokens.NewAccessToken(repository.user.ID)
+			access, _, err := tokens.NewAccessToken(repository.user.ID, authV1.Snapshot{Version: authV1.SnapshotVersion})
 			if err != nil {
 				t.Fatal(err)
 			}

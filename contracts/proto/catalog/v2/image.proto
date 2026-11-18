@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package badminton.catalog.v2;
+
+option go_package = "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2;catalogv2";
+
+service CatalogImageService {
+  rpc GetVenueImageMetadata(GetVenueImageRequest) returns (VenueImageResponse);
+  rpc UploadVenueImage(UploadVenueImageRequest) returns (VenueImageResponse);
+  rpc ListVenueImages(ListVenueImagesRequest) returns (VenueImageListResponse);
+  rpc ListTenantVenueImages(ListTenantVenueImagesRequest) returns (VenueImageListResponse);
+  rpc GetVenueImageContent(GetVenueImageRequest) returns (VenueImageContentResponse);
+  rpc GetTenantVenueImage(GetVenueImageRequest) returns (VenueImageContentResponse);
+}
+
+message UploadVenueImageRequest { string venue_id = 1; bytes content = 2; }
+
+message VenueImageResponse { VenueImage image = 1; }
+
+message ListVenueImagesRequest { string venue_id = 1; }
+
+message VenueImageListResponse { repeated VenueImage items = 1; }
+
+message ListTenantVenueImagesRequest { string venue_id = 1; }
+
+message GetVenueImageRequest { string image_id = 1; }
+
+message VenueImageContentResponse { bytes content = 1; string content_type = 2;  string venue_id = 3; }
+
+message VenueImage {
+  string id = 1;
+  string venue_id = 2;
+  string content_type = 3;
+  int32 size_bytes = 4;
+  string created_at = 5;
+}
+

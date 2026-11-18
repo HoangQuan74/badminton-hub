@@ -27,10 +27,6 @@ type StaffMembershipRepository interface {
 }
 
 type StaffAccountRepository interface {
-	FindStaffCredentialsByEmail(ctx context.Context, email string) (model.StaffCredentials, error)
-	CreateStaffSession(ctx context.Context, session model.Session) error
-	RotateStaffSession(ctx context.Context, tokenHash []byte, next model.Session) (string, error)
-	RevokeStaffSession(ctx context.Context, tokenHash []byte) error
 	GetStaffPasswordHash(ctx context.Context, staffID string) (string, error)
 	UpdateStaffPassword(ctx context.Context, staffID, passwordHash string) error
 }

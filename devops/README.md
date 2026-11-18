@@ -186,6 +186,24 @@ Do not reuse the local credentials or JWT secret in a deployed environment.
 
 ## Catalog sample data and images
 
+### Gateway/Catalog authorization configuration
+
+Identity emits authorization snapshots at login/refresh. User Gateway verifies
+tokens with `USER_GATEWAY_JWT_SECRET` (matching `IDENTITY_JWT_SECRET`), then signs
+Catalog request context with `USER_GATEWAY_CATALOG_CONTEXT_SECRET` (matching
+`CATALOG_GATEWAY_CONTEXT_SECRET`). Use distinct keys of at least 32 characters.
+Catalog no longer needs `CATALOG_IDENTITY_GRPC_TARGET`. Generic Identity aliases
+such as `JWT_SECRET` and `DATABASE_URL` are not supported.
+
+Deploy the Identity issuer before switching Gateway/Catalog together to Catalog
+v2. Existing access tokens need refresh or login. Permission changes and new venue
+grants take effect after refresh/expiry; FE refreshes after venue create/archive.
+Public visibility is checked with Identity on each public request. The current
+HS256 credential setup and future asymmetric/TLS rollout are described in
+`docs/tasks/service-communication.md`. No production rollout is implied here.
+
+### Local fixtures and storage
+
 The Identity tenant seed creates an active demo organization, tenant and venue
 staff assignments, two published venues and one draft venue. The Catalog seed
 creates six courts. Rerun the local seeds without resetting existing rows:
@@ -196,7 +214,8 @@ docker compose --env-file .env -f docker/compose.yml run --rm catalog-seed
 ```
 
 Catalog image storage uses a private S3-compatible bucket. Local Compose builds
-MinIO from pinned upstream source and runs `minio-init` to create the bucket.
+MinIO from pinned upstream source. Create the bucket named by `CATALOG_S3_BUCKET`
+in the MinIO console before uploading images; Catalog uses an existing bucket.
 The local console is `http://localhost:19001`; credentials in `.env.example` are
 for local development only. The first build needs network access to GitHub and
 Go modules. The MinIO source repository is archived, so use a maintained S3
