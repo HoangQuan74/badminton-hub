@@ -52,13 +52,14 @@ func NewServer(ctx context.Context, cfg bookingConfig.Config) (*Server, error) {
 		pool.Close()
 		return nil, err
 	}
-	// Non-blocking dial: Catalog outages fail individual requests, not startup.
-	catalog, err := grpcClient.Dial(ctx, cfg.CatalogGRPCTarget, grpcClient.Options{DialTimeout: cfg.DependencyTimeout, ServiceIdentity: platformService.Booking})
+	log := logger.New(platformService.Booking)
+	// Lazy connection: Catalog outages fail individual requests, not startup.
+	catalog, err := grpcClient.Dial(ctx, cfg.CatalogGRPCTarget, grpcClient.Options{Logger: log})
 	if err != nil {
 		pool.Close()
 		return nil, err
 	}
-	return &Server{config: cfg, pool: pool, catalog: catalog, gateway: gateway, logger: logger.New(platformService.Booking)}, nil
+	return &Server{config: cfg, pool: pool, catalog: catalog, gateway: gateway, logger: log}, nil
 }
 
 func (s *Server) Run(ctx context.Context) error {
@@ -102,18 +103,13 @@ func (s *Server) Run(ctx context.Context) error {
 		codecs = append(codecs, codec)
 	}
 
-	return grpcServer.RunWithOptions(
-		ctx,
-		s.config.GRPCAddr,
-		func(registrar *grpc.Server) {
-			bookingV1.RegisterBookingBlockServiceServer(registrar, blockServer)
-			bookingV1.RegisterBookingServiceServer(registrar, bookingServer)
-			bookingV1.RegisterBookingCommissionServiceServer(registrar, commissionServer)
-		},
-		s.config.ShutdownTimeout,
-		grpcServer.Options{UnaryInterceptors: []grpc.UnaryServerInterceptor{authcontext.UnaryServerInterceptor(codecs...)}},
-		s.logger,
-	)
+	return grpcServer.RunWithOptions(ctx, s.config.GRPCAddr, func(server *grpc.Server) {
+		bookingV1.RegisterBookingBlockServiceServer(server, blockServer)
+		bookingV1.RegisterBookingServiceServer(server, bookingServer)
+		bookingV1.RegisterBookingCommissionServiceServer(server, commissionServer)
+	}, s.config.ShutdownTimeout, grpcServer.Options{
+		UnaryInterceptors: []grpc.UnaryServerInterceptor{authcontext.UnaryServerInterceptor(codecs...)},
+	}, s.logger)
 }
 
 func (s *Server) startOutboxRelay(ctx context.Context, group *sync.WaitGroup) {

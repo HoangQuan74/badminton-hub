@@ -1,4 +1,3 @@
-// Package authcontext authenticates opaque Gateway request context across gRPC boundaries.
 package authcontext
 
 import (
@@ -35,7 +34,6 @@ func NewCodec(secret, issuer, audience string) (*Codec, error) {
 	return &Codec{secret: secret, issuer: issuer, audience: audience}, nil
 }
 
-// OutgoingContext replaces any existing envelope with a short-lived signed context.
 func (c *Codec) OutgoingContext(ctx context.Context, subject string, payload json.RawMessage, expiresAt time.Time) (context.Context, error) {
 	now := time.Now().UTC()
 	deadline := now.Add(MaxLifetime)
@@ -68,12 +66,8 @@ func (c *Codec) UnaryServerInterceptor() grpc.UnaryServerInterceptor {
 	return UnaryServerInterceptor(c)
 }
 
-// UnaryServerInterceptor accepts an envelope signed by any of the trusted
-// codecs. Each codec pins its own secret, issuer and audience, so handlers
-// must still check the verified issuer before granting caller-specific access.
 func UnaryServerInterceptor(codecs ...*Codec) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, request any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-		// Health probes expose no business data and need no user request context.
 		if info.FullMethod == "/grpc.health.v1.Health/Check" {
 			return handler(ctx, request)
 		}
@@ -94,7 +88,6 @@ func UnaryServerInterceptor(codecs ...*Codec) grpc.UnaryServerInterceptor {
 	}
 }
 
-// FromContext returns only envelopes verified by the server interceptor.
 func FromContext(ctx context.Context) (signedToken.Claims, bool) {
 	claims, ok := ctx.Value(verifiedKey{}).(signedToken.Claims)
 	return claims, ok

@@ -2,11 +2,12 @@ package httpServer
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/kainguyen/badminton-hub/be/platform/lifecycle"
+	platformLogger "github.com/kainguyen/badminton-hub/be/platform/logger"
 )
 
 func Run(ctx context.Context, address string, handler http.Handler, shutdownTimeout time.Duration, logger *slog.Logger) error {
@@ -28,7 +29,10 @@ type Options struct {
 	IdleTimeout       time.Duration
 }
 
+// RunWithOptions serves until ctx is cancelled, then shuts down gracefully.
+// If in-flight requests outlast shutdownTimeout, the server is closed hard.
 func RunWithOptions(ctx context.Context, address string, handler http.Handler, shutdownTimeout time.Duration, options Options, logger *slog.Logger) error {
+	logger = platformLogger.OrDefault(logger)
 	server := &http.Server{
 		Addr:              address,
 		Handler:           handler,
@@ -38,31 +42,22 @@ func RunWithOptions(ctx context.Context, address string, handler http.Handler, s
 		IdleTimeout:       options.IdleTimeout,
 	}
 
-	serverErr := make(chan error, 1)
-	go func() {
-		logger.InfoContext(ctx, "http server started", "address", address)
-		serverErr <- server.ListenAndServe()
-	}()
+	logger.InfoContext(ctx, "http server started", "address", address)
+	return lifecycle.Run(ctx, logger, lifecycle.Server{
+		Name:      "http",
+		Serve:     server.ListenAndServe,
+		Shutdown:  func() error { return shutdown(server, shutdownTimeout) },
+		ErrClosed: http.ErrServerClosed,
+	})
+}
 
-	select {
-	case err := <-serverErr:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return fmt.Errorf("serve HTTP: %w", err)
-	case <-ctx.Done():
-		logger.InfoContext(ctx, "shutdown signal received")
-	}
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+// shutdown waits for in-flight requests; after timeout it closes the rest.
+func shutdown(server *http.Server, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
+	if err := server.Shutdown(ctx); err != nil {
 		_ = server.Close()
-		return fmt.Errorf("gracefully shut down HTTP server: %w", err)
+		return err
 	}
-	if err := <-serverErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("stop HTTP server: %w", err)
-	}
-	logger.InfoContext(ctx, "http server stopped")
 	return nil
 }

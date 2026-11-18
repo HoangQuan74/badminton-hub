@@ -79,15 +79,18 @@
       + go.sum
       + config/                    # Environment/config loading
       + database/                  # PostgreSQL, MongoDB, and Redis lifecycle
+      + lifecycle/                 # Shared serve-until-cancelled / graceful stop for gRPC and HTTP servers
+      + requestid/                 # Request/correlation ID type, validation and defaults shared by HTTP and gRPC
       + http/
         + context/                 # Request/correlation metadata
         + server/                  # HTTP lifecycle and graceful shutdown
       + grpc/
-        + client/                  # Shared gRPC dialing and client metadata
-        + endpoint/                # Shared typed endpoint lifecycle
+        + authcontext/             # Signed request context between Gateway and services
+        + client/                  # Dial: lazy or blocking (Block), message size limits, client interceptors
         + error/                   # Shared gRPC status/error mapping
-        + metadata/                # Request and service metadata propagation
-        + server/                  # gRPC lifecycle and graceful shutdown
+        + interceptor/             # Recovery, request metadata and call logging
+        + metadata/                # Request/correlation IDs carried across calls
+        + server/                  # gRPC lifecycle, health, default interceptors, graceful shutdown
       + kafka/                     # Kafka client lifecycle
       + logger/                    # Shared logging primitives
       + metrics/                   # Shared metrics primitives

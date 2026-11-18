@@ -37,7 +37,6 @@ type detailedError struct {
 
 func (e *detailedError) Unwrap() error { return e.error }
 
-// WithDetails attaches transport-owned status details without changing domain errors.
 func WithDetails(err error, details ...protoadapt.MessageV1) error {
 	if err == nil {
 		return nil

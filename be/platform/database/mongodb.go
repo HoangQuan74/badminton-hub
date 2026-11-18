@@ -15,11 +15,10 @@ func OpenMongo(ctx context.Context, uri string, timeout time.Duration) (*mongo.C
 	if err != nil {
 		return nil, fmt.Errorf("connect MongoDB: %w", err)
 	}
-	pingCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	if err := client.Ping(pingCtx, readpref.Primary()); err != nil {
-		_ = client.Disconnect(context.Background())
-		return nil, fmt.Errorf("ping MongoDB: %w", err)
+	ping := func(ctx context.Context) error { return client.Ping(ctx, readpref.Primary()) }
+	disconnect := func() { _ = client.Disconnect(context.Background()) }
+	if err := pingOrClose(ctx, timeout, "MongoDB", ping, disconnect); err != nil {
+		return nil, err
 	}
 	return client, nil
 }

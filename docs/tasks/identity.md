@@ -208,7 +208,8 @@ Contract: [Owner Onboarding API](../design/08-owner-onboarding-api-contract.md)
 ### IDENTITY-11 — Authenticate internal gRPC callers
 
 - [ ] Choose and document service authentication and transport protection;
-  validate caller identity rather than trusting `x-service-identity` metadata.
+  validate caller identity from the signed `x-auth-context` (the unsigned
+  `x-service-identity` header has been removed).
 - [ ] Restrict each caller to allowed RPCs while independently validating user
   tokens and tenant scope. Keep authorization rules outside platform mechanics.
 - [ ] Document credential provisioning, rotation, health-probe access, staged

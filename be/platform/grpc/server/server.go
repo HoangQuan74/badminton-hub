@@ -1,26 +1,24 @@
-// Package grpcServer owns the lifecycle and cross-cutting setup for internal
-// gRPC servers. Generated service registration remains service-owned.
 package grpcServer
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"time"
 
-	"github.com/kainguyen/badminton-hub/be/platform/grpc/metadata"
+	grpcInterceptor "github.com/kainguyen/badminton-hub/be/platform/grpc/interceptor"
+	"github.com/kainguyen/badminton-hub/be/platform/lifecycle"
+	platformLogger "github.com/kainguyen/badminton-hub/be/platform/logger"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	"google.golang.org/grpc/health/grpc_health_v1"
 )
 
 type Options struct {
-	MaxRecvMsgSize     int
-	MaxSendMsgSize     int
-	UnaryInterceptors  []grpc.UnaryServerInterceptor
-	StreamInterceptors []grpc.StreamServerInterceptor
+	MaxRecvMsgSize    int
+	MaxSendMsgSize    int
+	UnaryInterceptors []grpc.UnaryServerInterceptor
 }
 
 type Register func(*grpc.Server)
@@ -30,16 +28,37 @@ func Run(ctx context.Context, address string, register Register, shutdownTimeout
 }
 
 func RunWithOptions(ctx context.Context, address string, register Register, shutdownTimeout time.Duration, options Options, logger *slog.Logger) error {
-	if shutdownTimeout <= 0 {
-		shutdownTimeout = 10 * time.Second
-	}
+	logger = platformLogger.OrDefault(logger)
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		return fmt.Errorf("listen gRPC: %w", err)
 	}
+	server, healthServer := newServer(register, options, logger)
+
+	logger.InfoContext(ctx, "grpc server started", "address", listener.Addr().String())
+	return lifecycle.Run(ctx, logger, lifecycle.Server{
+		Name:      "grpc",
+		Serve:     func() error { return server.Serve(listener) },
+		Shutdown:  func() error { shutdown(server, healthServer, shutdownTimeout); return nil },
+		ErrClosed: grpc.ErrServerStopped,
+	})
+}
+
+func newServer(register Register, options Options, logger *slog.Logger) (*grpc.Server, *health.Server) {
+	server := grpc.NewServer(serverOptions(options, logger)...)
+	healthServer := health.NewServer()
+	grpc_health_v1.RegisterHealthServer(server, healthServer)
+	if register != nil {
+		register(server)
+	}
+	healthServer.SetServingStatus("", grpc_health_v1.HealthCheckResponse_SERVING)
+	return server, healthServer
+}
+
+func serverOptions(options Options, logger *slog.Logger) []grpc.ServerOption {
 	serverOptions := []grpc.ServerOption{
-		grpc.ChainUnaryInterceptor(append([]grpc.UnaryServerInterceptor{grpcMetadata.UnaryServerInterceptor()}, options.UnaryInterceptors...)...),
-		grpc.ChainStreamInterceptor(append([]grpc.StreamServerInterceptor{grpcMetadata.StreamServerInterceptor()}, options.StreamInterceptors...)...),
+		grpc.ChainUnaryInterceptor(unaryInterceptors(logger, options.UnaryInterceptors)...),
+		grpc.ChainStreamInterceptor(streamInterceptors(logger)...),
 	}
 	if options.MaxRecvMsgSize > 0 {
 		serverOptions = append(serverOptions, grpc.MaxRecvMsgSize(options.MaxRecvMsgSize))
@@ -47,42 +66,34 @@ func RunWithOptions(ctx context.Context, address string, register Register, shut
 	if options.MaxSendMsgSize > 0 {
 		serverOptions = append(serverOptions, grpc.MaxSendMsgSize(options.MaxSendMsgSize))
 	}
-	server := grpc.NewServer(serverOptions...)
-	healthServer := health.NewServer()
-	grpc_health_v1.RegisterHealthServer(server, healthServer)
-	if register != nil {
-		register(server)
-	}
-	healthServer.SetServingStatus("", grpc_health_v1.HealthCheckResponse_SERVING)
+	return serverOptions
+}
 
-	serverErr := make(chan error, 1)
-	go func() {
-		logger.InfoContext(ctx, "grpc server started", "address", listener.Addr().String())
-		serverErr <- server.Serve(listener)
-	}()
-	select {
-	case err := <-serverErr:
-		if errors.Is(err, grpc.ErrServerStopped) {
-			return nil
-		}
-		return fmt.Errorf("serve gRPC: %w", err)
-	case <-ctx.Done():
-		logger.InfoContext(ctx, "grpc shutdown signal received")
+const defaultShutdownTimeout = 10 * time.Second
+
+func shutdown(server *grpc.Server, healthServer *health.Server, timeout time.Duration) {
+	if timeout <= 0 {
+		timeout = defaultShutdownTimeout
 	}
 	healthServer.SetServingStatus("", grpc_health_v1.HealthCheckResponse_NOT_SERVING)
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	stopped := make(chan struct{})
-	go func() { server.GracefulStop(); close(stopped) }()
-	select {
-	case <-stopped:
-	case <-shutdownCtx.Done():
-		server.Stop()
-		<-stopped
+	forceStop := time.AfterFunc(timeout, server.Stop)
+	defer forceStop.Stop()
+	server.GracefulStop()
+}
+
+func unaryInterceptors(logger *slog.Logger, extra []grpc.UnaryServerInterceptor) []grpc.UnaryServerInterceptor {
+	defaults := []grpc.UnaryServerInterceptor{
+		grpcInterceptor.RecoveryUnary(logger),
+		grpcInterceptor.MetadataUnaryServer(),
+		grpcInterceptor.LoggingUnaryServer(logger),
 	}
-	if err := <-serverErr; err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-		return fmt.Errorf("stop gRPC: %w", err)
+	return append(defaults, extra...)
+}
+
+func streamInterceptors(logger *slog.Logger) []grpc.StreamServerInterceptor {
+	return []grpc.StreamServerInterceptor{
+		grpcInterceptor.RecoveryStream(logger),
+		grpcInterceptor.MetadataStreamServer(),
+		grpcInterceptor.LoggingStreamServer(logger),
 	}
-	logger.InfoContext(ctx, "grpc server stopped")
-	return nil
 }

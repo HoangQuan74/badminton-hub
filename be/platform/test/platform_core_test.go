@@ -14,8 +14,8 @@ import (
 	"github.com/gin-gonic/gin"
 	platformConfig "github.com/kainguyen/badminton-hub/be/platform/config"
 	grpcClient "github.com/kainguyen/badminton-hub/be/platform/grpc/client"
-	grpcEndpoint "github.com/kainguyen/badminton-hub/be/platform/grpc/endpoint"
 	grpcError "github.com/kainguyen/badminton-hub/be/platform/grpc/error"
+	grpcInterceptor "github.com/kainguyen/badminton-hub/be/platform/grpc/interceptor"
 	grpcMetadata "github.com/kainguyen/badminton-hub/be/platform/grpc/metadata"
 	grpcServer "github.com/kainguyen/badminton-hub/be/platform/grpc/server"
 	httpServer "github.com/kainguyen/badminton-hub/be/platform/http/server"
@@ -56,35 +56,6 @@ func TestConfigHelpers(t *testing.T) {
 	}
 }
 
-func TestGRPCEndpointAuthorizationAndExecutionErrors(t *testing.T) {
-	mapper := grpcError.NewErrorMapper(codes.Internal, "internal")
-	if _, err := grpcEndpoint.Run(context.Background(), "request", mapper, nil, func(context.Context, string) (string, error) { return "ok", nil }); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := grpcEndpoint.Run(context.Background(), "request", mapper, func(context.Context, string) error { return errors.New("denied") }, func(context.Context, string) (string, error) { return "", nil }); status.Code(err) != codes.Internal {
-		t.Fatalf("authorization code = %v", status.Code(err))
-	}
-	if _, err := grpcEndpoint.Run(context.Background(), "request", mapper, nil, func(context.Context, string) (string, error) { return "", errors.New("failed") }); status.Code(err) != codes.Internal {
-		t.Fatalf("execution code = %v", status.Code(err))
-	}
-	authorize := grpcEndpoint.Authorize[accessTokenRequest](func(_ context.Context, token string) error {
-		if token != "token" {
-			return errors.New("bad token")
-		}
-		return nil
-	})
-	if err := authorize(context.Background(), accessTokenRequest{"token"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := authorize(context.Background(), accessTokenRequest{"wrong"}); err == nil {
-		t.Fatal("Authorize accepted invalid token")
-	}
-}
-
-type accessTokenRequest struct{ token string }
-
-func (r accessTokenRequest) GetAccessToken() string { return r.token }
-
 func TestGRPCErrorMapperNilAndWrappedRule(t *testing.T) {
 	target := errors.New("target")
 	mapper := grpcError.NewErrorMapper(codes.Internal, "fallback", grpcError.MatchError(target, codes.InvalidArgument, "invalid"))
@@ -98,11 +69,11 @@ func TestGRPCErrorMapperNilAndWrappedRule(t *testing.T) {
 
 func TestGRPCMetadataStreamInterceptorsAndInvalidIDs(t *testing.T) {
 	ctx := grpcMetadata.WithRequestMetadata(context.Background(), grpcMetadata.RequestMetadata{RequestID: "req", CorrelationID: "corr"})
-	client := grpcMetadata.StreamClientInterceptor("svc", "token")
+	client := grpcInterceptor.MetadataStreamClient()
 	_, err := client(ctx, &grpc.StreamDesc{}, nil, "/method", func(callCtx context.Context, _ *grpc.StreamDesc, _ *grpc.ClientConn, _ string, _ ...grpc.CallOption) (grpc.ClientStream, error) {
 		md, _ := metadata.FromOutgoingContext(callCtx)
-		if md.Get(grpcMetadata.AuthorizationKey)[0] != "Bearer token" {
-			t.Fatal("stream token not propagated")
+		if got := md.Get(grpcMetadata.RequestIDHeader); len(got) != 1 || got[0] != "req" {
+			t.Fatal("stream request ID not propagated")
 		}
 		return nil, nil
 	}, nil)
@@ -110,7 +81,7 @@ func TestGRPCMetadataStreamInterceptorsAndInvalidIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	stream := &testServerStream{ctx: metadata.NewIncomingContext(context.Background(), metadata.Pairs(grpcMetadata.RequestIDHeader, "bad id"))}
-	if err := grpcMetadata.StreamServerInterceptor()(nil, stream, &grpc.StreamServerInfo{}, func(_ any, got grpc.ServerStream) error {
+	if err := grpcInterceptor.MetadataStreamServer()(nil, stream, &grpc.StreamServerInfo{}, func(_ any, got grpc.ServerStream) error {
 		value, ok := grpcMetadata.FromContext(got.Context())
 		if !ok || value.RequestID == "bad id" || value.RequestID == "" {
 			t.Fatal("invalid request ID was accepted")
@@ -119,11 +90,11 @@ func TestGRPCMetadataStreamInterceptorsAndInvalidIDs(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	client = grpcMetadata.StreamClientInterceptor("", "")
 	if _, err := client(context.Background(), &grpc.StreamDesc{}, nil, "/method", func(callCtx context.Context, _ *grpc.StreamDesc, _ *grpc.ClientConn, _ string, _ ...grpc.CallOption) (grpc.ClientStream, error) {
 		md, _ := metadata.FromOutgoingContext(callCtx)
-		if len(md.Get(grpcMetadata.AuthorizationKey)) != 0 {
-			t.Fatal("unexpected authorization metadata")
+		requestID, correlationID := md.Get(grpcMetadata.RequestIDHeader), md.Get(grpcMetadata.CorrelationIDHeader)
+		if len(requestID) != 1 || requestID[0] == "" || len(correlationID) != 1 || correlationID[0] != requestID[0] {
+			t.Fatal("client did not generate a request ID for an empty context")
 		}
 		return nil, nil
 	}, nil); err != nil {
@@ -171,9 +142,6 @@ func TestServerLifecycles(t *testing.T) {
 		MaxSendMsgSize: 1024,
 		UnaryInterceptors: []grpc.UnaryServerInterceptor{func(ctx context.Context, request any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 			return handler(ctx, request)
-		}},
-		StreamInterceptors: []grpc.StreamServerInterceptor{func(srv any, stream grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-			return handler(srv, stream)
 		}},
 	}, logger); err != nil {
 		t.Fatal(err)

@@ -14,11 +14,10 @@ func OpenRedis(ctx context.Context, rawURL string, timeout time.Duration) (*redi
 		return nil, fmt.Errorf("parse Redis URL: %w", err)
 	}
 	client := redisClient.NewClient(options)
-	pingCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	if err := client.Ping(pingCtx).Err(); err != nil {
-		_ = client.Close()
-		return nil, fmt.Errorf("ping Redis: %w", err)
+	ping := func(ctx context.Context) error { return client.Ping(ctx).Err() }
+	closeClient := func() { _ = client.Close() }
+	if err := pingOrClose(ctx, timeout, "Redis", ping, closeClient); err != nil {
+		return nil, err
 	}
 	return client, nil
 }

@@ -58,7 +58,8 @@ must not depend on an Identity round trip while its access snapshot is valid.
 
 An access token authenticates the user. A separate, audience-bound service
 credential authenticates the caller service. Do not accept unsigned actor/role
-headers or treat `x-service-identity` alone as proof of identity. A request
+headers. Caller identity comes only from the signed `x-auth-context`; the
+unsigned `x-service-identity` header is no longer sent or read. A request
 context must never extend the originating user's expiry or gain extra scopes.
 Use separate issuers/audiences and keys for access tokens and internal context.
 These boundaries follow [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725.html).

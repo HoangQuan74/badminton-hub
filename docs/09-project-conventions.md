@@ -134,7 +134,7 @@ and transaction interfaces; adapters implement storage mechanics.
   `gatewayHTTP`, `gatewayProxy`, `HTTPServer`, `URL`, `ID`, `JWT`, and `API`.
 - Use lowercase for Go package names and directories. Established compound
   infrastructure package names remain lowercase and concatenated:
-  `grpcclient`, `grpcendpoint`, `grpcerror`, `grpcmetadata`,
+  `grpcclient`, `grpcerror`, `grpcmetadata`,
   `grpcserver`, `httpcontext`, and `httpserver`.
 - Import aliases use camelCase with initialisms preserved, such as
   `identityGRPC`, `authPostgres`, and `grpcError`.
@@ -286,8 +286,6 @@ internal/transport/grpc/<module>/
   `admin_repository.go`.
 - Keep simple handlers flat: authorize, build domain input, call the service,
   map errors with the resource's error mapper, and return its response mapper.
-  Use `be/platform/grpc/endpoint.Run` where callback composition adds value;
-  avoid wrapping a straight-line handler solely to pass fixed mapper/nil args.
 - Keep authorization before domain execution. Derive actor identity from a
   verified token and enforce permissions in the owning service.
 - Keep generated response types module-specific. Do not use
@@ -295,7 +293,7 @@ internal/transport/grpc/<module>/
 - Evolve Protobuf contracts additively. A breaking change requires a new
   versioned package.
 
-Platform owns gRPC lifecycle, metadata, status mapping, and endpoint mechanics.
+Platform owns gRPC lifecycle, metadata, and status mapping.
 Business permissions and response semantics remain in the service.
 
 ### Authorization snapshots and service calls

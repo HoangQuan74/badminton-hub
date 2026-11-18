@@ -88,11 +88,9 @@ func validateDate(value string) error {
 	return nil
 }
 
-func RPCContext(c *gin.Context, serviceIdentity string) context.Context {
+// RPCContext copies the HTTP request identifiers into the gRPC call context.
+// The second argument is ignored; it is kept so existing callers still compile.
+func RPCContext(c *gin.Context, _ string) context.Context {
 	metadata, _ := httpContext.RequestMetadataFromContext(c.Request.Context())
-	return grpcMetadata.WithRequestMetadata(c.Request.Context(), grpcMetadata.RequestMetadata{
-		RequestID:       metadata.RequestID,
-		CorrelationID:   metadata.CorrelationID,
-		ServiceIdentity: serviceIdentity,
-	})
+	return grpcMetadata.WithRequestMetadata(c.Request.Context(), metadata)
 }

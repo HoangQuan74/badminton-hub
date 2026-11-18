@@ -14,11 +14,8 @@ func Open(ctx context.Context, databaseURL string, pingTimeout time.Duration) (*
 		return nil, fmt.Errorf("create postgres pool: %w", err)
 	}
 
-	pingCtx, cancel := context.WithTimeout(ctx, pingTimeout)
-	defer cancel()
-	if err := pool.Ping(pingCtx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("ping postgres: %w", err)
+	if err := pingOrClose(ctx, pingTimeout, "postgres", pool.Ping, pool.Close); err != nil {
+		return nil, err
 	}
 	return pool, nil
 }
