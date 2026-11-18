@@ -128,6 +128,26 @@ Hold errors: `BOOKING_SLOT_UNAVAILABLE` (409), `PRICE_NOT_CONFIGURED`,
 `OUTSIDE_OPERATING_HOURS`, `INVALID_SLOT_ALIGNMENT`, `IDEMPOTENCY_KEY_REUSED`
 (422), `DEPENDENCY_UNAVAILABLE` (503).
 
+### Manual bank-transfer payments
+
+Details: `docs/tasks/manual-payment.md`; OpenAPI tag Payment is authoritative.
+
+```text
+POST /api/v1/bookings/{booking_id}/payment                 customer; open or start the payment
+GET  /api/v1/bookings/{booking_id}/payment[/qr|/evidence]  customer
+POST /api/v1/bookings/{booking_id}/payment/evidence        customer; multipart image
+GET|PUT /api/v1/tenant/venues/{venue_id}/payment-account   read: venue staff; write: owner
+GET|PUT /api/v1/tenant/venues/{venue_id}/payment-account/qr
+GET  /api/v1/tenant/venues/{venue_id}/payments?status=     owner or venue staff
+GET  /api/v1/tenant/payments/{payment_id}/evidence
+POST /api/v1/tenant/payments/{payment_id}/approve|reject   owner or venue staff
+```
+
+Errors: `PAYMENT_ACCOUNT_NOT_CONFIGURED`, `BOOKING_NOT_PAYABLE`,
+`EVIDENCE_ALREADY_SUBMITTED`, `PAYMENT_NOT_REVIEWABLE`, `VERSION_CONFLICT` (409),
+`IMAGE_INVALID` (400). Payment reports evidence and decisions to Booking with
+idempotent gRPC commands, not events.
+
 ### Schedule, pricing and court blocks
 
 Details and decisions: `docs/tasks/venue-schedule-pricing.md`. Times are
@@ -203,10 +223,13 @@ Events:
   `contracts/events/identity.venue.upserted.v1.json`.
 - `booking.hold_created.v1`
 - `booking.hold_expired.v1`
-- `booking.confirmed.v1`
+- `booking.confirmed.v1` (topic `booking.events`, key `booking_id`; written to
+  `booking.outbox_events` with the confirmation). Schema:
+  `contracts/events/booking.confirmed.v1.json`.
 - `booking.cancelled.v1`
 - `booking.checked_in.v1`
-- `payment.succeeded.v1` / `payment.failed.v1` (topic `payment.events`, key `booking_id`; schemas in `contracts/events`)
+- `payment.succeeded.v1` / `payment.failed.v1` (reserved for online providers;
+  manual transfers use gRPC commands)
 - `refund.created.v1`
 - `notification.requested.v1`
 - `payout.created.v1`

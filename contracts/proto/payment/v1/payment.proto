@@ -4,47 +4,139 @@ package badminton.payment.v1;
 
 option go_package = "github.com/kainguyen/badminton-hub/contracts/gen/payment/v1;paymentv1";
 
-// PaymentService owns payment intents, provider callbacks, refunds and
-// payouts. It never writes booking state: it reads the payable amount from
-// Booking (GetPayableBooking) and publishes payment.succeeded.v1 /
-// payment.failed.v1, which Booking consumes idempotently. MVP providers are
-// simulated. Implementation is scheduled with MVP section 5.
+// PaymentService owns venue payout accounts, payments, transfer evidence and
+// (later) refunds and payouts. MVP payments are manual bank transfers straight
+// to the venue's account: the customer uploads transfer evidence and the
+// venue's owner or staff approves or rejects it. Payment never writes booking
+// state; it reads the payable amount from Booking (GetPayableBooking) and
+// reports decisions through Booking.SubmitPayment / ApplyPaymentDecision.
+// Online providers and signed callbacks are a later phase.
 service PaymentService {
-  rpc CreatePaymentIntent(CreatePaymentIntentRequest) returns (PaymentIntentResponse);
-  rpc GetPaymentIntent(GetPaymentIntentRequest) returns (PaymentIntentResponse);
-  // HandleProviderCallback verifies the provider signature and deduplicates by
-  // provider event ID; duplicates return the stored result.
-  rpc HandleProviderCallback(ProviderCallbackRequest) returns (ProviderCallbackResponse);
+  // Customer (User Gateway context with a snapshot). Payments are addressed by
+  // booking; other customers' bookings answer NOT_FOUND.
+  // StartBookingPayment returns the open payment or creates one with a
+  // snapshot of the venue account; repeating it is safe.
+  rpc StartBookingPayment(BookingPaymentRequest) returns (PaymentResponse);
+  rpc GetBookingPayment(BookingPaymentRequest) returns (PaymentResponse);
+  rpc SubmitTransferEvidence(SubmitTransferEvidenceRequest) returns (PaymentResponse);
+  rpc GetBookingPaymentFile(GetBookingPaymentFileRequest) returns (FileContentResponse);
+
+  // Tenant. Reading needs venue access; changing the account needs the venue
+  // owner (a staff permission is planned).
+  rpc GetVenuePaymentAccount(VenueRequest) returns (PaymentAccountResponse);
+  rpc UpsertVenuePaymentAccount(UpsertVenuePaymentAccountRequest) returns (PaymentAccountResponse);
+  rpc UploadVenuePaymentQR(UploadVenuePaymentQRRequest) returns (PaymentAccountResponse);
+  rpc GetVenuePaymentQR(VenueRequest) returns (FileContentResponse);
+  rpc ListVenuePayments(ListVenuePaymentsRequest) returns (ListPaymentsResponse);
+  rpc GetTenantPaymentEvidence(PaymentRequest) returns (FileContentResponse);
+  // ReviewPayment records the decision, then applies it to Booking. When
+  // Booking is unreachable the decision stays recorded with booking_synced =
+  // false and Cron retries it (SyncBookingDecisions).
+  rpc ReviewPayment(ReviewPaymentRequest) returns (PaymentResponse);
+
+  // Cron.
+  rpc SyncBookingDecisions(SyncBookingDecisionsRequest) returns (SyncBookingDecisionsResponse);
 }
 
-message CreatePaymentIntentRequest {
+message BookingPaymentRequest { string booking_id = 1; }
+
+message SubmitTransferEvidenceRequest {
   string booking_id = 1;
-  string idempotency_key = 2;
+  bytes content = 2;   // JPEG, PNG or WebP, at most 5 MiB
 }
 
-message GetPaymentIntentRequest { string payment_intent_id = 1; }
+enum PaymentFileKind {
+  PAYMENT_FILE_KIND_UNSPECIFIED = 0;
+  PAYMENT_FILE_KIND_QR = 1;         // the QR image of the account snapshot
+  PAYMENT_FILE_KIND_EVIDENCE = 2;   // the customer's transfer evidence
+}
 
-message PaymentIntent {
+message GetBookingPaymentFileRequest {
+  string booking_id = 1;
+  PaymentFileKind kind = 2;
+}
+
+message FileContentResponse {
+  string content_type = 1;
+  bytes content = 2;
+}
+
+message VenueRequest { string venue_id = 1; }
+message PaymentRequest { string payment_id = 1; }
+
+message PaymentAccount {
+  string venue_id = 1;
+  string bank_name = 2;
+  string account_number = 3;
+  string account_name = 4;
+  bool has_qr = 5;
+  int64 version = 6;     // 0 when not configured
+  string updated_at = 7;
+}
+
+message PaymentAccountResponse {
+  PaymentAccount account = 1;   // empty fields and version 0 when not configured
+  bool configured = 2;
+}
+
+message UpsertVenuePaymentAccountRequest {
+  string venue_id = 1;
+  string bank_name = 2;
+  string account_number = 3;
+  string account_name = 4;
+  int64 version = 5;     // 0 to create; otherwise the version that was read
+}
+
+message UploadVenuePaymentQRRequest {
+  string venue_id = 1;
+  bytes content = 2;     // JPEG, PNG or WebP, at most 5 MiB
+}
+
+message Payment {
   string id = 1;
   string booking_id = 2;
-  string status = 3;         // REQUIRES_ACTION, SUCCEEDED, FAILED, EXPIRED
-  int64 amount_vnd = 4;
-  string provider = 5;       // MOCK in MVP
-  string checkout_url = 6;
-  string expires_at = 7;
-  string created_at = 8;
+  string venue_id = 3;
+  string organization_id = 4;
+  string customer_id = 5;
+  string status = 6;              // AWAITING_TRANSFER, PENDING_REVIEW, SUCCEEDED, FAILED, EXPIRED
+  string method = 7;              // MANUAL_TRANSFER
+  int64 amount_vnd = 8;
+  string transfer_reference = 9;  // the customer writes it in the transfer note
+  PaymentAccount payee = 10;      // account snapshot taken when the payment started
+  bool has_evidence = 11;
+  string expires_at = 12;         // evidence deadline (the booking hold)
+  string submitted_at = 13;
+  string reviewed_at = 14;
+  string review_note = 15;
+  bool booking_synced = 16;       // false while a decision waits for Booking
+  string created_at = 17;
+  // Booking snapshot for review screens.
+  string court_id = 18;
+  string local_date = 19;
+  int32 start_minute = 20;
+  int32 end_minute = 21;
+  string starts_at = 22;
 }
 
-message PaymentIntentResponse { PaymentIntent intent = 1; }
+message PaymentResponse { Payment payment = 1; }
 
-message ProviderCallbackRequest {
-  string provider = 1;
-  bytes payload = 2;
-  string signature = 3;
+message ListVenuePaymentsRequest {
+  string venue_id = 1;
+  string status = 2;    // empty = all
+  int32 limit = 3;      // 1..100, default 50
 }
 
-message ProviderCallbackResponse {
-  string payment_intent_id = 1;
-  string status = 2;
-  bool duplicate = 3;
+message ListPaymentsResponse { repeated Payment items = 1; }
+
+message ReviewPaymentRequest {
+  string payment_id = 1;
+  bool approve = 2;
+  string note = 3;      // required when rejecting, at most 500 characters
+}
+
+message SyncBookingDecisionsRequest { int32 limit = 1; }
+
+message SyncBookingDecisionsResponse {
+  int32 synced = 1;
+  int32 pending = 2;    // still waiting after this run
 }

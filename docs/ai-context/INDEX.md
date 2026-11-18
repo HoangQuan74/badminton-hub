@@ -34,7 +34,10 @@ This file is the entry point for AI-assisted development. Read the documents in 
 - User/Admin Gateway routes use HTTPS/JSON and Socket Gateway uses WSS.
   The frontend never calls a service directly. Gateway-to-service and
   service-to-service synchronous calls use versioned gRPC/Protobuf contracts;
-  asynchronous cross-service workflows use Kafka events. The remaining HTTP
+  asynchronous cross-service workflows use Kafka events. Exception (decided
+  2026-11-18): Payment reports manual-transfer evidence and venue decisions to
+  Booking with idempotent gRPC commands and Cron retries unacknowledged ones
+  (`docs/tasks/manual-payment.md`). The remaining HTTP
   reverse proxy is retained only for migration and must not receive new business
   routes.
 - Service configuration is namespaced by owner: Identity uses `IDENTITY_*`, Gateway uses `GATEWAY_*`, future Catalog/Booking/Payment services use their own prefixes, and process boundaries use prefixes such as `CONSUMER_*`, `CRON_*`, and `SOCKET_*`. Services do not share generic database or Redis configuration variables.

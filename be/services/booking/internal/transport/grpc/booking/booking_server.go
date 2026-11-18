@@ -19,6 +19,8 @@ type BookingService interface {
 	SearchAvailability(ctx context.Context, venueIDs []string, localDate string, fromMinute, toMinute, durationMinutes int32) ([]model.VenueAvailability, error)
 	ExpireHolds(ctx context.Context, limit int32) (int, bool, error)
 	GetPayableBooking(ctx context.Context, bookingID string) (bookingDomain.Payable, error)
+	SubmitPayment(ctx context.Context, bookingID, customerID, paymentID string) (model.Booking, error)
+	ApplyPaymentDecision(ctx context.Context, input bookingDomain.PaymentDecision) (model.Booking, error)
 }
 
 type Authorizer interface {
@@ -135,11 +137,37 @@ func (s *BookingServer) GetPayableBooking(ctx context.Context, request *bookingV
 	response := &bookingV1.PayableBookingResponse{
 		BookingId: result.Booking.ID, CustomerId: result.Booking.CustomerID, OrganizationId: result.Booking.OrganizationID,
 		VenueId: result.Booking.VenueID, Status: result.Booking.Status, TotalAmountVnd: result.Booking.TotalAmountVND, Payable: result.Payable,
+		Booking: bookingMessage(result.Booking),
 	}
 	if result.Booking.HoldExpiresAt != nil {
 		response.HoldExpiresAt = formatTime(*result.Booking.HoldExpiresAt)
 	}
 	return response, nil
+}
+
+func (s *BookingServer) SubmitPayment(ctx context.Context, request *bookingV1.SubmitPaymentRequest) (*bookingV1.BookingResponse, error) {
+	if err := s.authorizer.RequireServiceCaller(ctx, platformService.Payment); err != nil {
+		return nil, err
+	}
+	booking, err := s.service.SubmitPayment(ctx, request.GetBookingId(), request.GetCustomerId(), request.GetPaymentId())
+	if err != nil {
+		return nil, bookingException.MapBlockError(err)
+	}
+	return &bookingV1.BookingResponse{Booking: bookingMessage(booking)}, nil
+}
+
+func (s *BookingServer) ApplyPaymentDecision(ctx context.Context, request *bookingV1.ApplyPaymentDecisionRequest) (*bookingV1.BookingResponse, error) {
+	if err := s.authorizer.RequireServiceCaller(ctx, platformService.Payment); err != nil {
+		return nil, err
+	}
+	booking, err := s.service.ApplyPaymentDecision(ctx, bookingDomain.PaymentDecision{
+		BookingID: request.GetBookingId(), PaymentID: request.GetPaymentId(), Approved: request.GetApproved(),
+		ActorID: request.GetActorId(), Note: request.GetNote(),
+	})
+	if err != nil {
+		return nil, bookingException.MapBlockError(err)
+	}
+	return &bookingV1.BookingResponse{Booking: bookingMessage(booking)}, nil
 }
 
 func bookingMessage(value model.Booking) *bookingV1.Booking {

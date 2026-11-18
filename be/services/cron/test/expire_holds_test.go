@@ -64,3 +64,29 @@ func TestExpireHoldsRunStopsOnCancel(t *testing.T) {
 		t.Fatal("job did not stop")
 	}
 }
+
+type syncerStub struct {
+	calls int
+	err   error
+}
+
+func (s *syncerStub) SyncBookingDecisions(_ context.Context, limit int32) (int32, int32, error) {
+	s.calls++
+	return limit, 0, s.err
+}
+
+func TestSyncPaymentDecisionsRunOnce(t *testing.T) {
+	stub := &syncerStub{}
+	job := jobs.NewSyncPaymentDecisions(stub, 0, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	synced, pending, err := job.RunOnce(context.Background())
+	if err != nil || synced != 50 || pending != 0 || stub.calls != 1 {
+		t.Fatalf("synced=%d pending=%d err=%v calls=%d", synced, pending, err, stub.calls)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	stub.err = errors.New("payment down")
+	go func() { time.Sleep(20 * time.Millisecond); cancel() }()
+	job.Run(ctx, 5*time.Millisecond)
+	if stub.calls < 2 {
+		t.Fatalf("calls=%d", stub.calls)
+	}
+}

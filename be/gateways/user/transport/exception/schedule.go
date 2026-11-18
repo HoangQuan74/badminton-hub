@@ -13,6 +13,7 @@ import (
 const (
 	catalogScheduleDomain = "badminton.catalog.schedule"
 	bookingBlockDomain    = "badminton.booking.block"
+	paymentDomain         = "badminton.payment"
 )
 
 type reasonRule struct {
@@ -41,6 +42,16 @@ var scheduleReasons = map[string]map[string]reasonRule{
 		"PRICE_NOT_CONFIGURED":     {http.StatusUnprocessableEntity, "No price is configured for the requested time."},
 		"OUTSIDE_OPERATING_HOURS":  {http.StatusUnprocessableEntity, "The requested time is outside operating hours."},
 		"INVALID_SLOT_ALIGNMENT":   {http.StatusUnprocessableEntity, "The requested time does not match the court slot interval."},
+		"BOOKING_NOT_PAYABLE":      {http.StatusConflict, "This booking can no longer be paid; its hold has expired or it was already decided."},
+	},
+	paymentDomain: {
+		"VERSION_CONFLICT":               {http.StatusConflict, "The data changed since it was loaded. Reload and try again."},
+		"PAYMENT_ACCOUNT_NOT_CONFIGURED": {http.StatusConflict, "This venue has not set up a receiving bank account yet."},
+		"BOOKING_NOT_PAYABLE":            {http.StatusConflict, "This booking can no longer be paid; its hold has expired or it was already decided."},
+		"EVIDENCE_ALREADY_SUBMITTED":     {http.StatusConflict, "Transfer evidence was already submitted for this booking."},
+		"PAYMENT_NOT_REVIEWABLE":         {http.StatusConflict, "This payment was already decided or is not waiting for review."},
+		"IMAGE_INVALID":                  {http.StatusBadRequest, "Upload one JPEG, PNG or WebP image of at most 5 MiB."},
+		"DEPENDENCY_UNAVAILABLE":         {http.StatusServiceUnavailable, "A dependency is unavailable. Please retry."},
 	},
 }
 

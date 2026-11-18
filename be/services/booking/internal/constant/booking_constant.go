@@ -4,6 +4,7 @@ import "time"
 
 const (
 	BookingStatusPendingPayment = "PENDING_PAYMENT"
+	BookingStatusPaymentReview  = "PAYMENT_REVIEW"
 	BookingStatusConfirmed      = "CONFIRMED"
 	BookingStatusPaymentFailed  = "PAYMENT_FAILED"
 	BookingStatusExpired        = "EXPIRED"
@@ -25,7 +26,9 @@ const (
 	// MVP applies one fixed cancellation policy; the code is snapshotted.
 	CancellationPolicyDefault = "DEFAULT_V1"
 
-	DefaultHoldTTL             = 5 * time.Minute
+	// Customers transfer money manually, so the hold covers the transfer and
+	// the evidence upload.
+	DefaultHoldTTL             = 15 * time.Minute
 	BookingListDefaultLimit    = 20
 	BookingListMaxLimit        = 50
 	ExpireHoldsDefaultLimit    = 200
@@ -33,4 +36,13 @@ const (
 	VenueStatusPublished       = "PUBLISHED"
 	TransitionReasonCreated    = "hold_created"
 	TransitionReasonHoldExpiry = "hold_expired"
+
+	// Payment reasons carry the payment ID: "payment_submitted:<id>".
+	TransitionReasonPaymentSubmitted = "payment_submitted"
+	TransitionReasonPaymentApproved  = "payment_approved"
+	TransitionReasonPaymentRejected  = "payment_rejected"
+	PaymentNoteMaxLength             = 500
+
+	EventBookingConfirmed = "booking.confirmed.v1"
+	TopicBookingEvents    = "booking.events"
 )

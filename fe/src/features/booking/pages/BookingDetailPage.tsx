@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Clock3 } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { BookingPaymentPanel } from '@/features/payment/components/BookingPaymentPanel'
 import { ScheduleError } from '@/features/schedule/components/ScheduleError'
 import { formatVND } from '@/features/schedule/schedule.utils'
 import { useI18n } from '@/lib/use-i18n'
@@ -13,7 +14,12 @@ import { UserShell } from '../components/UserShell'
 export function BookingDetailPage() {
   const { t, language } = useI18n()
   const { bookingId = '' } = useParams()
-  const booking = useQuery({ queryKey: ['booking', bookingId], queryFn: () => bookingApi.get(bookingId) })
+  const booking = useQuery({
+    queryKey: ['booking', bookingId],
+    queryFn: () => bookingApi.get(bookingId),
+    // While the venue checks the transfer, pick up its decision.
+    refetchInterval: (query) => query.state.data?.status === BookingStatus.PaymentReview ? 20_000 : false
+  })
   const [now, setNow] = useState(() => Date.now())
   const pending = booking.data?.status === BookingStatus.PendingPayment
   const remaining = secondsUntil(booking.data?.hold_expires_at ?? null, now)
@@ -47,7 +53,8 @@ export function BookingDetailPage() {
             {booking.data.price_lines.map((line) => <li key={line.start}><span>{line.start} – {line.end} · {formatVND(line.price_per_hour_vnd, language)}/h</span><span>{formatVND(line.amount_vnd, language)}</span></li>)}
           </ul>
           <p className="booking-total">{t('booking.venue.total')}: <strong>{formatVND(booking.data.total_vnd, language)}</strong></p>
-          {pending && !expiredLocally && <div className="portal-notice" role="status">{t('booking.detail.paymentSoon')}</div>}
+          {booking.data.status === BookingStatus.PaymentReview && <div className="portal-notice" role="status">{t('booking.detail.inReview')}</div>}
+          <BookingPaymentPanel bookingId={booking.data.id} payable={pending && !expiredLocally} onBookingChanged={() => void booking.refetch()} />
           <p className="panel-muted">{t('schedule.cancellationPolicy')}</p>
         </article>}
       </section>

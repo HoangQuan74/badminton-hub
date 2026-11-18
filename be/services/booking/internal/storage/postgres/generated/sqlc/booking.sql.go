@@ -22,36 +22,76 @@ func (q *Queries) DeactivateOccupancies(ctx context.Context, ids []uuid.UUID) er
 	return err
 }
 
-const expireHolds = `-- name: ExpireHolds :exec
-UPDATE booking.bookings SET status = 'EXPIRED', hold_expires_at = NULL, updated_at = NOW()
-WHERE id = ANY($1::uuid[]) AND status = 'PENDING_PAYMENT'
+const expireOverdueHolds = `-- name: ExpireOverdueHolds :many
+UPDATE booking.bookings AS b SET status = 'EXPIRED', hold_expires_at = NULL, updated_at = NOW()
+FROM (
+    SELECT pending.id, pending.status FROM booking.bookings AS pending
+    WHERE pending.status IN ('PENDING_PAYMENT', 'PAYMENT_REVIEW') AND pending.hold_expires_at <= NOW()
+    ORDER BY pending.hold_expires_at
+    LIMIT $1
+    FOR UPDATE SKIP LOCKED
+) AS previous
+WHERE b.id = previous.id
+RETURNING b.id, previous.status AS from_status
 `
 
-func (q *Queries) ExpireHolds(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, expireHolds, ids)
-	return err
+type ExpireOverdueHoldsRow struct {
+	ID         uuid.UUID
+	FromStatus string
+}
+
+// Cron batch; SKIP LOCKED lets lazy expiry and other runners proceed.
+func (q *Queries) ExpireOverdueHolds(ctx context.Context, rowLimit int32) ([]ExpireOverdueHoldsRow, error) {
+	rows, err := q.db.Query(ctx, expireOverdueHolds, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExpireOverdueHoldsRow{}
+	for rows.Next() {
+		var i ExpireOverdueHoldsRow
+		if err := rows.Scan(&i.ID, &i.FromStatus); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const expireOverdueHoldsForCourt = `-- name: ExpireOverdueHoldsForCourt :many
-UPDATE booking.bookings SET status = 'EXPIRED', hold_expires_at = NULL, updated_at = NOW()
-WHERE court_id = $1 AND status = 'PENDING_PAYMENT' AND hold_expires_at <= NOW()
-RETURNING id
+UPDATE booking.bookings AS b SET status = 'EXPIRED', hold_expires_at = NULL, updated_at = NOW()
+FROM (
+    SELECT pending.id, pending.status FROM booking.bookings AS pending
+    WHERE pending.court_id = $1 AND pending.status IN ('PENDING_PAYMENT', 'PAYMENT_REVIEW') AND pending.hold_expires_at <= NOW()
+    FOR UPDATE
+) AS previous
+WHERE b.id = previous.id
+RETURNING b.id, previous.status AS from_status
 `
 
-// Lazy expiry under the court lock so a stale hold never blocks a new one.
-func (q *Queries) ExpireOverdueHoldsForCourt(ctx context.Context, courtID uuid.UUID) ([]uuid.UUID, error) {
+type ExpireOverdueHoldsForCourtRow struct {
+	ID         uuid.UUID
+	FromStatus string
+}
+
+// Lazy expiry under the court lock so a stale hold (or a review nobody
+// decided before the start time) never blocks a new one.
+func (q *Queries) ExpireOverdueHoldsForCourt(ctx context.Context, courtID uuid.UUID) ([]ExpireOverdueHoldsForCourtRow, error) {
 	rows, err := q.db.Query(ctx, expireOverdueHoldsForCourt, courtID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ExpireOverdueHoldsForCourtRow{}
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i ExpireOverdueHoldsForCourtRow
+		if err := rows.Scan(&i.ID, &i.FromStatus); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -172,6 +212,36 @@ func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) er
 	return err
 }
 
+const insertBookingOutboxEvent = `-- name: InsertBookingOutboxEvent :exec
+INSERT INTO booking.outbox_events (id, event_type, topic, message_key, aggregate_id, organization_id, payload, occurred_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type InsertBookingOutboxEventParams struct {
+	ID             uuid.UUID
+	EventType      string
+	Topic          string
+	MessageKey     string
+	AggregateID    uuid.UUID
+	OrganizationID pgtype.UUID
+	Payload        []byte
+	OccurredAt     time.Time
+}
+
+func (q *Queries) InsertBookingOutboxEvent(ctx context.Context, arg InsertBookingOutboxEventParams) error {
+	_, err := q.db.Exec(ctx, insertBookingOutboxEvent,
+		arg.ID,
+		arg.EventType,
+		arg.Topic,
+		arg.MessageKey,
+		arg.AggregateID,
+		arg.OrganizationID,
+		arg.Payload,
+		arg.OccurredAt,
+	)
+	return err
+}
+
 const insertBookingTransition = `-- name: InsertBookingTransition :exec
 INSERT INTO booking.booking_transitions (id, booking_id, from_status, to_status, actor_type, actor_id, reason)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -206,7 +276,7 @@ FROM booking.court_occupancies AS o
 LEFT JOIN booking.bookings AS b ON b.id = o.id
 WHERE o.venue_id = ANY($1::uuid[]) AND o.active
   AND o.period && tstzrange($2::timestamptz, $3::timestamptz, '[)')
-  AND NOT (b.status IS NOT NULL AND b.status = 'PENDING_PAYMENT' AND b.hold_expires_at <= NOW())
+  AND NOT (b.status IS NOT NULL AND b.status IN ('PENDING_PAYMENT', 'PAYMENT_REVIEW') AND b.hold_expires_at <= NOW())
 `
 
 type ListActiveOccupanciesForVenuesParams struct {
@@ -332,32 +402,58 @@ func (q *Queries) ListCustomerBookings(ctx context.Context, arg ListCustomerBook
 	return items, nil
 }
 
-const lockOverdueHolds = `-- name: LockOverdueHolds :many
-SELECT id FROM booking.bookings
-WHERE status = 'PENDING_PAYMENT' AND hold_expires_at <= NOW()
-ORDER BY hold_expires_at
-LIMIT $1
-FOR UPDATE SKIP LOCKED
+const lockBooking = `-- name: LockBooking :one
+SELECT id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date, start_minute, end_minute,
+       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at
+FROM booking.bookings WHERE id = $1
+FOR UPDATE
 `
 
-func (q *Queries) LockOverdueHolds(ctx context.Context, rowLimit int32) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockOverdueHolds, rowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+type LockBookingRow struct {
+	ID                     uuid.UUID
+	OrganizationID         uuid.UUID
+	VenueID                uuid.UUID
+	CourtID                uuid.UUID
+	CustomerID             pgtype.UUID
+	Source                 string
+	Status                 string
+	Timezone               string
+	LocalDate              pgtype.Date
+	StartMinute            int16
+	EndMinute              int16
+	StartsAt               time.Time
+	EndsAt                 time.Time
+	HoldExpiresAt          pgtype.Timestamptz
+	TotalAmountVnd         int64
+	PricingSnapshot        []byte
+	CancellationPolicyCode string
+	CreatedAt              time.Time
+}
+
+func (q *Queries) LockBooking(ctx context.Context, id uuid.UUID) (LockBookingRow, error) {
+	row := q.db.QueryRow(ctx, lockBooking, id)
+	var i LockBookingRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.VenueID,
+		&i.CourtID,
+		&i.CustomerID,
+		&i.Source,
+		&i.Status,
+		&i.Timezone,
+		&i.LocalDate,
+		&i.StartMinute,
+		&i.EndMinute,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.HoldExpiresAt,
+		&i.TotalAmountVnd,
+		&i.PricingSnapshot,
+		&i.CancellationPolicyCode,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const tryJobLock = `-- name: TryJobLock :one
@@ -369,4 +465,20 @@ func (q *Queries) TryJobLock(ctx context.Context, job string) (bool, error) {
 	var pg_try_advisory_xact_lock bool
 	err := row.Scan(&pg_try_advisory_xact_lock)
 	return pg_try_advisory_xact_lock, err
+}
+
+const updateBookingStatus = `-- name: UpdateBookingStatus :exec
+UPDATE booking.bookings SET status = $1, hold_expires_at = $2, updated_at = NOW()
+WHERE id = $3
+`
+
+type UpdateBookingStatusParams struct {
+	Status        string
+	HoldExpiresAt pgtype.Timestamptz
+	ID            uuid.UUID
+}
+
+func (q *Queries) UpdateBookingStatus(ctx context.Context, arg UpdateBookingStatusParams) error {
+	_, err := q.db.Exec(ctx, updateBookingStatus, arg.Status, arg.HoldExpiresAt, arg.ID)
+	return err
 }

@@ -18,7 +18,12 @@ const messages: Record<string, TranslationKey> = {
   FORBIDDEN: 'schedule.error.forbidden',
   INVALID_REQUEST: 'schedule.error.invalid',
   DEPENDENCY_UNAVAILABLE: 'schedule.error.unavailable',
-  DEPENDENCY_TIMEOUT: 'schedule.error.unavailable'
+  DEPENDENCY_TIMEOUT: 'schedule.error.unavailable',
+  PAYMENT_ACCOUNT_NOT_CONFIGURED: 'payment.error.accountMissing',
+  BOOKING_NOT_PAYABLE: 'payment.error.notPayable',
+  EVIDENCE_ALREADY_SUBMITTED: 'payment.error.alreadySubmitted',
+  PAYMENT_NOT_REVIEWABLE: 'payment.error.notReviewable',
+  IMAGE_INVALID: 'payment.image.invalid'
 }
 
 interface ScheduleErrorProps {

@@ -20,6 +20,11 @@ tags:
     description: Search, availability, customer holds and history owned by Booking.
   - name: CourtBlock
     description: Court maintenance and private-use blocks owned by Booking.
+  - name: Payment
+    description: >-
+      Manual bank transfers owned by Payment. The venue owner keeps a receiving
+      account; customers transfer, upload evidence, and venue owners or staff
+      approve or reject it. Approval confirms the booking; rejection frees the court.
 paths:
   /api/v1/tenant:
     post:
@@ -986,6 +991,179 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/BookingResponse'}
         '404': {description: BOOKING_NOT_FOUND (also for other customers' bookings).}
+  /api/v1/bookings/{booking_id}/payment:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      operationId: startBookingPayment
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: >-
+        Returns the booking's open payment or starts one with a frozen copy of the
+        venue account, the booking amount and a transfer reference. Safe to repeat.
+      responses:
+        '200': {description: The payment., content: {application/json: {schema: {$ref: '#/components/schemas/PaymentResponse'}}}}
+        '404': {description: PAYMENT_NOT_FOUND (also for other customers' bookings).}
+        '409': {description: 'PAYMENT_ACCOUNT_NOT_CONFIGURED or BOOKING_NOT_PAYABLE (hold expired or already decided).'}
+        '503': {description: DEPENDENCY_UNAVAILABLE}
+    get:
+      operationId: getBookingPayment
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: The latest payment of the booking., content: {application/json: {schema: {$ref: '#/components/schemas/PaymentResponse'}}}}
+        '404': {description: PAYMENT_NOT_FOUND}
+  /api/v1/bookings/{booking_id}/payment/qr:
+    get:
+      operationId: getBookingPaymentQR
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/BookingId'}]
+      responses:
+        '200': {description: QR image of the account snapshot., content: {image/*: {schema: {type: string, format: binary}}}}
+        '404': {description: FILE_NOT_FOUND when the account has no QR.}
+  /api/v1/bookings/{booking_id}/payment/evidence:
+    parameters: [{$ref: '#/components/parameters/BookingId'}]
+    post:
+      operationId: submitTransferEvidence
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: >-
+        One JPEG, PNG or WebP image (maximum 5 MiB). Moves the booking to
+        PAYMENT_REVIEW; the court stays held until the venue decides or the start time.
+      requestBody: {$ref: '#/components/requestBodies/PaymentImage'}
+      responses:
+        '200': {description: Payment in PENDING_REVIEW., content: {application/json: {schema: {$ref: '#/components/schemas/PaymentResponse'}}}}
+        '400': {description: IMAGE_INVALID}
+        '409': {description: 'EVIDENCE_ALREADY_SUBMITTED or BOOKING_NOT_PAYABLE (the hold expired).'}
+    get:
+      operationId: getBookingPaymentEvidence
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: The customer's evidence image., content: {image/*: {schema: {type: string, format: binary}}}}
+        '404': {description: FILE_NOT_FOUND}
+  /api/v1/tenant/venues/{venue_id}/payment-account:
+    parameters: [{$ref: '#/components/parameters/VenueId'}]
+    get:
+      operationId: getVenuePaymentAccount
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: Anyone with venue access. configured is false (version 0) before the owner sets it.
+      responses:
+        '200': {description: The receiving account., content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAccountResponse'}}}}
+        '403': {description: FORBIDDEN}
+    put:
+      operationId: upsertVenuePaymentAccount
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: >-
+        Venue owner only (a staff permission is planned). version 0 creates;
+        otherwise send the version that was read. Every version is kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bank_name, account_number, account_name, version]
+              properties:
+                bank_name: {type: string, maxLength: 100}
+                account_number: {type: string, description: '4-30 letters or digits; spaces are removed.'}
+                account_name: {type: string, maxLength: 100}
+                version: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200': {description: The saved account., content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAccountResponse'}}}}
+        '400': {description: INVALID_REQUEST}
+        '403': {description: FORBIDDEN (not the venue owner).}
+        '409': {description: VERSION_CONFLICT}
+  /api/v1/tenant/venues/{venue_id}/payment-account/qr:
+    parameters: [{$ref: '#/components/parameters/VenueId'}]
+    put:
+      operationId: uploadVenuePaymentQR
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: Venue owner only; the account must exist. Replaces the QR image.
+      requestBody: {$ref: '#/components/requestBodies/PaymentImage'}
+      responses:
+        '200': {description: The account with has_qr true., content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAccountResponse'}}}}
+        '400': {description: IMAGE_INVALID}
+        '409': {description: PAYMENT_ACCOUNT_NOT_CONFIGURED}
+    get:
+      operationId: getVenuePaymentQR
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Current QR image., content: {image/*: {schema: {type: string, format: binary}}}}
+        '404': {description: FILE_NOT_FOUND}
+  /api/v1/tenant/venues/{venue_id}/payments:
+    get:
+      operationId: listVenuePayments
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: Review queue and history, newest submissions first.
+      parameters:
+        - {$ref: '#/components/parameters/VenueId'}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/PaymentStatus'}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: Payments of the venue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Payment'}}
+        '403': {description: FORBIDDEN}
+  /api/v1/tenant/payments/{payment_id}/evidence:
+    get:
+      operationId: getTenantPaymentEvidence
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/PaymentId'}]
+      responses:
+        '200': {description: The customer's evidence image., content: {image/*: {schema: {type: string, format: binary}}}}
+        '404': {description: PAYMENT_NOT_FOUND or FILE_NOT_FOUND}
+  /api/v1/tenant/payments/{payment_id}/approve:
+    post:
+      operationId: approvePayment
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: >-
+        Venue owner or staff. Confirms the booking. Repeating the same decision is
+        safe. When Booking is briefly unreachable the decision is kept with
+        booking_synced false and Cron applies it.
+      parameters: [{$ref: '#/components/parameters/PaymentId'}]
+      requestBody: {$ref: '#/components/requestBodies/ReviewNote'}
+      responses:
+        '200': {description: Payment SUCCEEDED., content: {application/json: {schema: {$ref: '#/components/schemas/PaymentResponse'}}}}
+        '404': {description: PAYMENT_NOT_FOUND}
+        '409': {description: 'PAYMENT_NOT_REVIEWABLE, or BOOKING_NOT_PAYABLE when the review expired at the start time.'}
+  /api/v1/tenant/payments/{payment_id}/reject:
+    post:
+      operationId: rejectPayment
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: Venue owner or staff; a note is required. Marks the booking PAYMENT_FAILED and frees the court.
+      parameters: [{$ref: '#/components/parameters/PaymentId'}]
+      requestBody: {$ref: '#/components/requestBodies/ReviewNote'}
+      responses:
+        '200': {description: Payment FAILED., content: {application/json: {schema: {$ref: '#/components/schemas/PaymentResponse'}}}}
+        '400': {description: INVALID_REQUEST (missing note).}
+        '409': {description: PAYMENT_NOT_REVIEWABLE}
   /api/v1/tenant/auth/login:
     post:
       operationId: tenantLogin
@@ -1195,6 +1373,34 @@ components:
       in: path
       required: true
       schema: {type: string, format: uuid}
+    BookingId:
+      name: booking_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    PaymentId:
+      name: payment_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  requestBodies:
+    PaymentImage:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file: {type: string, format: binary, description: 'JPEG, PNG or WebP, maximum 5 MiB.'}
+    ReviewNote:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              note: {type: string, maxLength: 500}
   securitySchemes:
     bearerAuth:
       type: http
@@ -1636,14 +1842,18 @@ components:
         id: {type: string, format: uuid}
         court_id: {type: string, format: uuid}
         venue_id: {type: string, format: uuid}
-        status: {type: string, enum: [PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED, CHECKED_IN, COMPLETED, CANCELLED]}
+        status: {type: string, enum: [PENDING_PAYMENT, PAYMENT_REVIEW, CONFIRMED, PAYMENT_FAILED, EXPIRED, CHECKED_IN, COMPLETED, CANCELLED]}
         date: {type: string, format: date}
         start: {$ref: '#/components/schemas/LocalTime'}
         end: {$ref: '#/components/schemas/LocalTime'}
         timezone: {type: string}
         starts_at: {type: string, format: date-time}
         ends_at: {type: string, format: date-time}
-        hold_expires_at: {type: string, format: date-time, nullable: true}
+        hold_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: PENDING_PAYMENT - transfer and evidence deadline; PAYMENT_REVIEW - the start time; otherwise null.
         total_vnd: {type: integer, format: int64}
         price_lines:
           type: array
@@ -1660,6 +1870,51 @@ components:
       type: object
       properties:
         booking: {$ref: '#/components/schemas/Booking'}
+    PaymentStatus:
+      type: string
+      enum: [AWAITING_TRANSFER, PENDING_REVIEW, SUCCEEDED, FAILED, EXPIRED]
+    PaymentAccount:
+      type: object
+      properties:
+        venue_id: {type: string, format: uuid}
+        bank_name: {type: string}
+        account_number: {type: string}
+        account_name: {type: string}
+        has_qr: {type: boolean}
+        version: {type: integer, format: int64}
+        updated_at: {type: string, format: date-time, nullable: true}
+    PaymentAccountResponse:
+      type: object
+      properties:
+        configured: {type: boolean}
+        account: {$ref: '#/components/schemas/PaymentAccount'}
+    Payment:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        booking_id: {type: string, format: uuid}
+        venue_id: {type: string, format: uuid}
+        court_id: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/PaymentStatus'}
+        method: {type: string, enum: [MANUAL_TRANSFER]}
+        amount_vnd: {type: integer, format: int64}
+        transfer_reference: {type: string, example: BH7K2M9QXA, description: The customer writes it in the transfer note.}
+        payee: {$ref: '#/components/schemas/PaymentAccount'}
+        has_evidence: {type: boolean}
+        expires_at: {type: string, format: date-time, description: Evidence deadline (the booking hold).}
+        submitted_at: {type: string, format: date-time, nullable: true}
+        reviewed_at: {type: string, format: date-time, nullable: true}
+        review_note: {type: string}
+        booking_synced: {type: boolean, description: False while a decision waits for Booking.}
+        date: {type: string, format: date}
+        start: {$ref: '#/components/schemas/LocalTime'}
+        end: {$ref: '#/components/schemas/LocalTime'}
+        starts_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+    PaymentResponse:
+      type: object
+      properties:
+        payment: {$ref: '#/components/schemas/Payment'}
     CourtBlockListResponse:
       type: object
       properties:

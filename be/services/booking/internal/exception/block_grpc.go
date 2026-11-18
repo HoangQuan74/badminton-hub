@@ -29,6 +29,7 @@ var blockGRPCMapper = grpcError.NewErrorMapper(
 	grpcError.MatchError(ErrOutsideOperatingHours, codes.FailedPrecondition, ErrOutsideOperatingHours.Error()),
 	grpcError.MatchError(ErrInvalidSlotAlignment, codes.FailedPrecondition, ErrInvalidSlotAlignment.Error()),
 	grpcError.MatchError(ErrServiceCallerForbidden, codes.PermissionDenied, ErrServiceCallerForbidden.Error()),
+	grpcError.MatchError(ErrBookingNotPayable, codes.FailedPrecondition, ErrBookingNotPayable.Error()),
 )
 
 var blockReasons = []struct {
@@ -43,6 +44,7 @@ var blockReasons = []struct {
 	{ErrPriceNotConfigured, "PRICE_NOT_CONFIGURED"},
 	{ErrOutsideOperatingHours, "OUTSIDE_OPERATING_HOURS"},
 	{ErrInvalidSlotAlignment, "INVALID_SLOT_ALIGNMENT"},
+	{ErrBookingNotPayable, "BOOKING_NOT_PAYABLE"},
 }
 
 // MapBlockError converts domain errors to gRPC status with stable reasons and,

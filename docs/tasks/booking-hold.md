@@ -25,7 +25,7 @@ Khách  ─POST /bookings (Idempotency-Key)─► Booking.CreateHold
          Catalog.GetCourtPlacement (venue PUBLISHED) + Catalog.QuotePrice (giá, giờ, bước slot)
          TX: claim key → lock sân → hết hạn hold quá hạn → occupancy BOOKING → booking PENDING_PAYMENT → transition
 Cron   ─mỗi 30s─► Booking.ExpireHolds: job lock + FOR UPDATE SKIP LOCKED → EXPIRED, nhả sân, transition SYSTEM
-Payment (mục 5) ─► Booking.GetPayableBooking (số tiền đã snapshot) ─► payment.succeeded.v1 ─► Booking xác nhận
+Payment (mục 5) ─► Booking.GetPayableBooking / SubmitPayment / ApplyPaymentDecision (gRPC, idempotent; xem manual-payment.md)
 ```
 
 ## Đã giao
@@ -36,7 +36,7 @@ Payment (mục 5) ─► Booking.GetPayableBooking (số tiền đã snapshot) �
 | Catalog | RPC `ListPricedSlots` (chỉ caller Booking): slot theo giờ mở cửa, ngoại lệ, bước slot từng sân và giá; venue chưa đồng bộ/chưa publish bị bỏ qua |
 | Booking | Migration `000002_bookings` (`bookings` dùng chung `court_occupancies`, `booking_transitions`); domain `booking` gồm state machine, hold, slot trống, tìm kiếm, lịch sử phân trang keyset, `ExpireHolds`, `GetPayableBooking`. Context Cron/Payment ký riêng, chỉ dùng cho RPC dịch vụ |
 | Cron | Service mới: job `expire_holds` gọi Booking theo chu kỳ, xả hết backlog từng lô |
-| Payment | Service mới (khung): config, migration `payment_intents` + `provider_callbacks`, contract `payment/v1` đăng ký (RPC trả `Unimplemented`), schema event `payment.succeeded.v1` / `payment.failed.v1` |
+| Payment | Service mới (khung): config, migration `payment_intents` + `provider_callbacks`, contract `payment/v1` đăng ký (RPC trả `Unimplemented`). Mục 5 đã thay khung này bằng luồng chuyển khoản thủ công (`docs/tasks/manual-payment.md`) |
 | User Gateway | `POST /api/v1/tenant/venues/:id/submit`, `GET /api/v1/venue-search`, `GET /api/v1/venues/:id/availability`, `POST/GET /api/v1/bookings`, `GET /api/v1/bookings/:id` |
 | Admin Gateway | `GET /api/v1/admin/venues`, `POST .../:id/publish`, `POST .../:id/return` |
 | FE | Trang chủ tìm sân (bộ lọc trên URL), `/venues/:id` (lưới slot theo sân, giữ chỗ), `/bookings/:id` (đếm ngược 5 phút), `/bookings` (tải thêm); nút "Gửi duyệt" ở tenant; hàng chờ duyệt venue ở admin |

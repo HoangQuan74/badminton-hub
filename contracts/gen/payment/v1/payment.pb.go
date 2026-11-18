@@ -21,28 +21,76 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type CreatePaymentIntentRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	BookingId      string                 `protobuf:"bytes,1,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
-	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+type PaymentFileKind int32
+
+const (
+	PaymentFileKind_PAYMENT_FILE_KIND_UNSPECIFIED PaymentFileKind = 0
+	PaymentFileKind_PAYMENT_FILE_KIND_QR          PaymentFileKind = 1 // the QR image of the account snapshot
+	PaymentFileKind_PAYMENT_FILE_KIND_EVIDENCE    PaymentFileKind = 2 // the customer's transfer evidence
+)
+
+// Enum value maps for PaymentFileKind.
+var (
+	PaymentFileKind_name = map[int32]string{
+		0: "PAYMENT_FILE_KIND_UNSPECIFIED",
+		1: "PAYMENT_FILE_KIND_QR",
+		2: "PAYMENT_FILE_KIND_EVIDENCE",
+	}
+	PaymentFileKind_value = map[string]int32{
+		"PAYMENT_FILE_KIND_UNSPECIFIED": 0,
+		"PAYMENT_FILE_KIND_QR":          1,
+		"PAYMENT_FILE_KIND_EVIDENCE":    2,
+	}
+)
+
+func (x PaymentFileKind) Enum() *PaymentFileKind {
+	p := new(PaymentFileKind)
+	*p = x
+	return p
 }
 
-func (x *CreatePaymentIntentRequest) Reset() {
-	*x = CreatePaymentIntentRequest{}
+func (x PaymentFileKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PaymentFileKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_payment_v1_payment_proto_enumTypes[0].Descriptor()
+}
+
+func (PaymentFileKind) Type() protoreflect.EnumType {
+	return &file_payment_v1_payment_proto_enumTypes[0]
+}
+
+func (x PaymentFileKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PaymentFileKind.Descriptor instead.
+func (PaymentFileKind) EnumDescriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{0}
+}
+
+type BookingPaymentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BookingId     string                 `protobuf:"bytes,1,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BookingPaymentRequest) Reset() {
+	*x = BookingPaymentRequest{}
 	mi := &file_payment_v1_payment_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreatePaymentIntentRequest) String() string {
+func (x *BookingPaymentRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreatePaymentIntentRequest) ProtoMessage() {}
+func (*BookingPaymentRequest) ProtoMessage() {}
 
-func (x *CreatePaymentIntentRequest) ProtoReflect() protoreflect.Message {
+func (x *BookingPaymentRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_payment_v1_payment_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -54,97 +102,92 @@ func (x *CreatePaymentIntentRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreatePaymentIntentRequest.ProtoReflect.Descriptor instead.
-func (*CreatePaymentIntentRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use BookingPaymentRequest.ProtoReflect.Descriptor instead.
+func (*BookingPaymentRequest) Descriptor() ([]byte, []int) {
 	return file_payment_v1_payment_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *CreatePaymentIntentRequest) GetBookingId() string {
+func (x *BookingPaymentRequest) GetBookingId() string {
 	if x != nil {
 		return x.BookingId
 	}
 	return ""
 }
 
-func (x *CreatePaymentIntentRequest) GetIdempotencyKey() string {
-	if x != nil {
-		return x.IdempotencyKey
-	}
-	return ""
-}
-
-type GetPaymentIntentRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	PaymentIntentId string                 `protobuf:"bytes,1,opt,name=payment_intent_id,json=paymentIntentId,proto3" json:"payment_intent_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *GetPaymentIntentRequest) Reset() {
-	*x = GetPaymentIntentRequest{}
-	mi := &file_payment_v1_payment_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetPaymentIntentRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetPaymentIntentRequest) ProtoMessage() {}
-
-func (x *GetPaymentIntentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_v1_payment_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetPaymentIntentRequest.ProtoReflect.Descriptor instead.
-func (*GetPaymentIntentRequest) Descriptor() ([]byte, []int) {
-	return file_payment_v1_payment_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *GetPaymentIntentRequest) GetPaymentIntentId() string {
-	if x != nil {
-		return x.PaymentIntentId
-	}
-	return ""
-}
-
-type PaymentIntent struct {
+type SubmitTransferEvidenceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	BookingId     string                 `protobuf:"bytes,2,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
-	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"` // REQUIRES_ACTION, SUCCEEDED, FAILED, EXPIRED
-	AmountVnd     int64                  `protobuf:"varint,4,opt,name=amount_vnd,json=amountVnd,proto3" json:"amount_vnd,omitempty"`
-	Provider      string                 `protobuf:"bytes,5,opt,name=provider,proto3" json:"provider,omitempty"` // MOCK in MVP
-	CheckoutUrl   string                 `protobuf:"bytes,6,opt,name=checkout_url,json=checkoutUrl,proto3" json:"checkout_url,omitempty"`
-	ExpiresAt     string                 `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	CreatedAt     string                 `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	BookingId     string                 `protobuf:"bytes,1,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	Content       []byte                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"` // JPEG, PNG or WebP, at most 5 MiB
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PaymentIntent) Reset() {
-	*x = PaymentIntent{}
+func (x *SubmitTransferEvidenceRequest) Reset() {
+	*x = SubmitTransferEvidenceRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitTransferEvidenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitTransferEvidenceRequest) ProtoMessage() {}
+
+func (x *SubmitTransferEvidenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitTransferEvidenceRequest.ProtoReflect.Descriptor instead.
+func (*SubmitTransferEvidenceRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SubmitTransferEvidenceRequest) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *SubmitTransferEvidenceRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type GetBookingPaymentFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BookingId     string                 `protobuf:"bytes,1,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	Kind          PaymentFileKind        `protobuf:"varint,2,opt,name=kind,proto3,enum=badminton.payment.v1.PaymentFileKind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookingPaymentFileRequest) Reset() {
+	*x = GetBookingPaymentFileRequest{}
 	mi := &file_payment_v1_payment_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PaymentIntent) String() string {
+func (x *GetBookingPaymentFileRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PaymentIntent) ProtoMessage() {}
+func (*GetBookingPaymentFileRequest) ProtoMessage() {}
 
-func (x *PaymentIntent) ProtoReflect() protoreflect.Message {
+func (x *GetBookingPaymentFileRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_payment_v1_payment_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -156,89 +199,672 @@ func (x *PaymentIntent) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PaymentIntent.ProtoReflect.Descriptor instead.
-func (*PaymentIntent) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetBookingPaymentFileRequest.ProtoReflect.Descriptor instead.
+func (*GetBookingPaymentFileRequest) Descriptor() ([]byte, []int) {
 	return file_payment_v1_payment_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *PaymentIntent) GetId() string {
+func (x *GetBookingPaymentFileRequest) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *GetBookingPaymentFileRequest) GetKind() PaymentFileKind {
+	if x != nil {
+		return x.Kind
+	}
+	return PaymentFileKind_PAYMENT_FILE_KIND_UNSPECIFIED
+}
+
+type FileContentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ContentType   string                 `protobuf:"bytes,1,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	Content       []byte                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileContentResponse) Reset() {
+	*x = FileContentResponse{}
+	mi := &file_payment_v1_payment_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileContentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileContentResponse) ProtoMessage() {}
+
+func (x *FileContentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileContentResponse.ProtoReflect.Descriptor instead.
+func (*FileContentResponse) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *FileContentResponse) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
+}
+
+func (x *FileContentResponse) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type VenueRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VenueId       string                 `protobuf:"bytes,1,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VenueRequest) Reset() {
+	*x = VenueRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VenueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VenueRequest) ProtoMessage() {}
+
+func (x *VenueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VenueRequest.ProtoReflect.Descriptor instead.
+func (*VenueRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *VenueRequest) GetVenueId() string {
+	if x != nil {
+		return x.VenueId
+	}
+	return ""
+}
+
+type PaymentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PaymentId     string                 `protobuf:"bytes,1,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentRequest) Reset() {
+	*x = PaymentRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentRequest) ProtoMessage() {}
+
+func (x *PaymentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentRequest.ProtoReflect.Descriptor instead.
+func (*PaymentRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PaymentRequest) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+type PaymentAccount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VenueId       string                 `protobuf:"bytes,1,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	BankName      string                 `protobuf:"bytes,2,opt,name=bank_name,json=bankName,proto3" json:"bank_name,omitempty"`
+	AccountNumber string                 `protobuf:"bytes,3,opt,name=account_number,json=accountNumber,proto3" json:"account_number,omitempty"`
+	AccountName   string                 `protobuf:"bytes,4,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
+	HasQr         bool                   `protobuf:"varint,5,opt,name=has_qr,json=hasQr,proto3" json:"has_qr,omitempty"`
+	Version       int64                  `protobuf:"varint,6,opt,name=version,proto3" json:"version,omitempty"` // 0 when not configured
+	UpdatedAt     string                 `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentAccount) Reset() {
+	*x = PaymentAccount{}
+	mi := &file_payment_v1_payment_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentAccount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentAccount) ProtoMessage() {}
+
+func (x *PaymentAccount) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentAccount.ProtoReflect.Descriptor instead.
+func (*PaymentAccount) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *PaymentAccount) GetVenueId() string {
+	if x != nil {
+		return x.VenueId
+	}
+	return ""
+}
+
+func (x *PaymentAccount) GetBankName() string {
+	if x != nil {
+		return x.BankName
+	}
+	return ""
+}
+
+func (x *PaymentAccount) GetAccountNumber() string {
+	if x != nil {
+		return x.AccountNumber
+	}
+	return ""
+}
+
+func (x *PaymentAccount) GetAccountName() string {
+	if x != nil {
+		return x.AccountName
+	}
+	return ""
+}
+
+func (x *PaymentAccount) GetHasQr() bool {
+	if x != nil {
+		return x.HasQr
+	}
+	return false
+}
+
+func (x *PaymentAccount) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *PaymentAccount) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+type PaymentAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       *PaymentAccount        `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"` // empty fields and version 0 when not configured
+	Configured    bool                   `protobuf:"varint,2,opt,name=configured,proto3" json:"configured,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PaymentAccountResponse) Reset() {
+	*x = PaymentAccountResponse{}
+	mi := &file_payment_v1_payment_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentAccountResponse) ProtoMessage() {}
+
+func (x *PaymentAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentAccountResponse.ProtoReflect.Descriptor instead.
+func (*PaymentAccountResponse) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PaymentAccountResponse) GetAccount() *PaymentAccount {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *PaymentAccountResponse) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+type UpsertVenuePaymentAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VenueId       string                 `protobuf:"bytes,1,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	BankName      string                 `protobuf:"bytes,2,opt,name=bank_name,json=bankName,proto3" json:"bank_name,omitempty"`
+	AccountNumber string                 `protobuf:"bytes,3,opt,name=account_number,json=accountNumber,proto3" json:"account_number,omitempty"`
+	AccountName   string                 `protobuf:"bytes,4,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
+	Version       int64                  `protobuf:"varint,5,opt,name=version,proto3" json:"version,omitempty"` // 0 to create; otherwise the version that was read
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpsertVenuePaymentAccountRequest) Reset() {
+	*x = UpsertVenuePaymentAccountRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpsertVenuePaymentAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpsertVenuePaymentAccountRequest) ProtoMessage() {}
+
+func (x *UpsertVenuePaymentAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpsertVenuePaymentAccountRequest.ProtoReflect.Descriptor instead.
+func (*UpsertVenuePaymentAccountRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UpsertVenuePaymentAccountRequest) GetVenueId() string {
+	if x != nil {
+		return x.VenueId
+	}
+	return ""
+}
+
+func (x *UpsertVenuePaymentAccountRequest) GetBankName() string {
+	if x != nil {
+		return x.BankName
+	}
+	return ""
+}
+
+func (x *UpsertVenuePaymentAccountRequest) GetAccountNumber() string {
+	if x != nil {
+		return x.AccountNumber
+	}
+	return ""
+}
+
+func (x *UpsertVenuePaymentAccountRequest) GetAccountName() string {
+	if x != nil {
+		return x.AccountName
+	}
+	return ""
+}
+
+func (x *UpsertVenuePaymentAccountRequest) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+type UploadVenuePaymentQRRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VenueId       string                 `protobuf:"bytes,1,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	Content       []byte                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"` // JPEG, PNG or WebP, at most 5 MiB
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadVenuePaymentQRRequest) Reset() {
+	*x = UploadVenuePaymentQRRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadVenuePaymentQRRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadVenuePaymentQRRequest) ProtoMessage() {}
+
+func (x *UploadVenuePaymentQRRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadVenuePaymentQRRequest.ProtoReflect.Descriptor instead.
+func (*UploadVenuePaymentQRRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UploadVenuePaymentQRRequest) GetVenueId() string {
+	if x != nil {
+		return x.VenueId
+	}
+	return ""
+}
+
+func (x *UploadVenuePaymentQRRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type Payment struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	BookingId         string                 `protobuf:"bytes,2,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	VenueId           string                 `protobuf:"bytes,3,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	OrganizationId    string                 `protobuf:"bytes,4,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	CustomerId        string                 `protobuf:"bytes,5,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	Status            string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"` // AWAITING_TRANSFER, PENDING_REVIEW, SUCCEEDED, FAILED, EXPIRED
+	Method            string                 `protobuf:"bytes,7,opt,name=method,proto3" json:"method,omitempty"` // MANUAL_TRANSFER
+	AmountVnd         int64                  `protobuf:"varint,8,opt,name=amount_vnd,json=amountVnd,proto3" json:"amount_vnd,omitempty"`
+	TransferReference string                 `protobuf:"bytes,9,opt,name=transfer_reference,json=transferReference,proto3" json:"transfer_reference,omitempty"` // the customer writes it in the transfer note
+	Payee             *PaymentAccount        `protobuf:"bytes,10,opt,name=payee,proto3" json:"payee,omitempty"`                                                 // account snapshot taken when the payment started
+	HasEvidence       bool                   `protobuf:"varint,11,opt,name=has_evidence,json=hasEvidence,proto3" json:"has_evidence,omitempty"`
+	ExpiresAt         string                 `protobuf:"bytes,12,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // evidence deadline (the booking hold)
+	SubmittedAt       string                 `protobuf:"bytes,13,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
+	ReviewedAt        string                 `protobuf:"bytes,14,opt,name=reviewed_at,json=reviewedAt,proto3" json:"reviewed_at,omitempty"`
+	ReviewNote        string                 `protobuf:"bytes,15,opt,name=review_note,json=reviewNote,proto3" json:"review_note,omitempty"`
+	BookingSynced     bool                   `protobuf:"varint,16,opt,name=booking_synced,json=bookingSynced,proto3" json:"booking_synced,omitempty"` // false while a decision waits for Booking
+	CreatedAt         string                 `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Booking snapshot for review screens.
+	CourtId       string `protobuf:"bytes,18,opt,name=court_id,json=courtId,proto3" json:"court_id,omitempty"`
+	LocalDate     string `protobuf:"bytes,19,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	StartMinute   int32  `protobuf:"varint,20,opt,name=start_minute,json=startMinute,proto3" json:"start_minute,omitempty"`
+	EndMinute     int32  `protobuf:"varint,21,opt,name=end_minute,json=endMinute,proto3" json:"end_minute,omitempty"`
+	StartsAt      string `protobuf:"bytes,22,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Payment) Reset() {
+	*x = Payment{}
+	mi := &file_payment_v1_payment_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Payment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Payment) ProtoMessage() {}
+
+func (x *Payment) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Payment.ProtoReflect.Descriptor instead.
+func (*Payment) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Payment) GetId() string {
 	if x != nil {
 		return x.Id
 	}
 	return ""
 }
 
-func (x *PaymentIntent) GetBookingId() string {
+func (x *Payment) GetBookingId() string {
 	if x != nil {
 		return x.BookingId
 	}
 	return ""
 }
 
-func (x *PaymentIntent) GetStatus() string {
+func (x *Payment) GetVenueId() string {
+	if x != nil {
+		return x.VenueId
+	}
+	return ""
+}
+
+func (x *Payment) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *Payment) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *Payment) GetStatus() string {
 	if x != nil {
 		return x.Status
 	}
 	return ""
 }
 
-func (x *PaymentIntent) GetAmountVnd() int64 {
+func (x *Payment) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+func (x *Payment) GetAmountVnd() int64 {
 	if x != nil {
 		return x.AmountVnd
 	}
 	return 0
 }
 
-func (x *PaymentIntent) GetProvider() string {
+func (x *Payment) GetTransferReference() string {
 	if x != nil {
-		return x.Provider
+		return x.TransferReference
 	}
 	return ""
 }
 
-func (x *PaymentIntent) GetCheckoutUrl() string {
+func (x *Payment) GetPayee() *PaymentAccount {
 	if x != nil {
-		return x.CheckoutUrl
+		return x.Payee
 	}
-	return ""
+	return nil
 }
 
-func (x *PaymentIntent) GetExpiresAt() string {
+func (x *Payment) GetHasEvidence() bool {
+	if x != nil {
+		return x.HasEvidence
+	}
+	return false
+}
+
+func (x *Payment) GetExpiresAt() string {
 	if x != nil {
 		return x.ExpiresAt
 	}
 	return ""
 }
 
-func (x *PaymentIntent) GetCreatedAt() string {
+func (x *Payment) GetSubmittedAt() string {
+	if x != nil {
+		return x.SubmittedAt
+	}
+	return ""
+}
+
+func (x *Payment) GetReviewedAt() string {
+	if x != nil {
+		return x.ReviewedAt
+	}
+	return ""
+}
+
+func (x *Payment) GetReviewNote() string {
+	if x != nil {
+		return x.ReviewNote
+	}
+	return ""
+}
+
+func (x *Payment) GetBookingSynced() bool {
+	if x != nil {
+		return x.BookingSynced
+	}
+	return false
+}
+
+func (x *Payment) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
 	}
 	return ""
 }
 
-type PaymentIntentResponse struct {
+func (x *Payment) GetCourtId() string {
+	if x != nil {
+		return x.CourtId
+	}
+	return ""
+}
+
+func (x *Payment) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *Payment) GetStartMinute() int32 {
+	if x != nil {
+		return x.StartMinute
+	}
+	return 0
+}
+
+func (x *Payment) GetEndMinute() int32 {
+	if x != nil {
+		return x.EndMinute
+	}
+	return 0
+}
+
+func (x *Payment) GetStartsAt() string {
+	if x != nil {
+		return x.StartsAt
+	}
+	return ""
+}
+
+type PaymentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Intent        *PaymentIntent         `protobuf:"bytes,1,opt,name=intent,proto3" json:"intent,omitempty"`
+	Payment       *Payment               `protobuf:"bytes,1,opt,name=payment,proto3" json:"payment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PaymentIntentResponse) Reset() {
-	*x = PaymentIntentResponse{}
-	mi := &file_payment_v1_payment_proto_msgTypes[3]
+func (x *PaymentResponse) Reset() {
+	*x = PaymentResponse{}
+	mi := &file_payment_v1_payment_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PaymentIntentResponse) String() string {
+func (x *PaymentResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PaymentIntentResponse) ProtoMessage() {}
+func (*PaymentResponse) ProtoMessage() {}
 
-func (x *PaymentIntentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_v1_payment_proto_msgTypes[3]
+func (x *PaymentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -249,42 +875,42 @@ func (x *PaymentIntentResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PaymentIntentResponse.ProtoReflect.Descriptor instead.
-func (*PaymentIntentResponse) Descriptor() ([]byte, []int) {
-	return file_payment_v1_payment_proto_rawDescGZIP(), []int{3}
+// Deprecated: Use PaymentResponse.ProtoReflect.Descriptor instead.
+func (*PaymentResponse) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *PaymentIntentResponse) GetIntent() *PaymentIntent {
+func (x *PaymentResponse) GetPayment() *Payment {
 	if x != nil {
-		return x.Intent
+		return x.Payment
 	}
 	return nil
 }
 
-type ProviderCallbackRequest struct {
+type ListVenuePaymentsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
-	Payload       []byte                 `protobuf:"bytes,2,opt,name=payload,proto3" json:"payload,omitempty"`
-	Signature     string                 `protobuf:"bytes,3,opt,name=signature,proto3" json:"signature,omitempty"`
+	VenueId       string                 `protobuf:"bytes,1,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"` // empty = all
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`  // 1..100, default 50
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ProviderCallbackRequest) Reset() {
-	*x = ProviderCallbackRequest{}
-	mi := &file_payment_v1_payment_proto_msgTypes[4]
+func (x *ListVenuePaymentsRequest) Reset() {
+	*x = ListVenuePaymentsRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ProviderCallbackRequest) String() string {
+func (x *ListVenuePaymentsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ProviderCallbackRequest) ProtoMessage() {}
+func (*ListVenuePaymentsRequest) ProtoMessage() {}
 
-func (x *ProviderCallbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_v1_payment_proto_msgTypes[4]
+func (x *ListVenuePaymentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -295,130 +921,348 @@ func (x *ProviderCallbackRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ProviderCallbackRequest.ProtoReflect.Descriptor instead.
-func (*ProviderCallbackRequest) Descriptor() ([]byte, []int) {
-	return file_payment_v1_payment_proto_rawDescGZIP(), []int{4}
+// Deprecated: Use ListVenuePaymentsRequest.ProtoReflect.Descriptor instead.
+func (*ListVenuePaymentsRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *ProviderCallbackRequest) GetProvider() string {
+func (x *ListVenuePaymentsRequest) GetVenueId() string {
 	if x != nil {
-		return x.Provider
+		return x.VenueId
 	}
 	return ""
 }
 
-func (x *ProviderCallbackRequest) GetPayload() []byte {
-	if x != nil {
-		return x.Payload
-	}
-	return nil
-}
-
-func (x *ProviderCallbackRequest) GetSignature() string {
-	if x != nil {
-		return x.Signature
-	}
-	return ""
-}
-
-type ProviderCallbackResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	PaymentIntentId string                 `protobuf:"bytes,1,opt,name=payment_intent_id,json=paymentIntentId,proto3" json:"payment_intent_id,omitempty"`
-	Status          string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
-	Duplicate       bool                   `protobuf:"varint,3,opt,name=duplicate,proto3" json:"duplicate,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *ProviderCallbackResponse) Reset() {
-	*x = ProviderCallbackResponse{}
-	mi := &file_payment_v1_payment_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProviderCallbackResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProviderCallbackResponse) ProtoMessage() {}
-
-func (x *ProviderCallbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_payment_v1_payment_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProviderCallbackResponse.ProtoReflect.Descriptor instead.
-func (*ProviderCallbackResponse) Descriptor() ([]byte, []int) {
-	return file_payment_v1_payment_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *ProviderCallbackResponse) GetPaymentIntentId() string {
-	if x != nil {
-		return x.PaymentIntentId
-	}
-	return ""
-}
-
-func (x *ProviderCallbackResponse) GetStatus() string {
+func (x *ListVenuePaymentsRequest) GetStatus() string {
 	if x != nil {
 		return x.Status
 	}
 	return ""
 }
 
-func (x *ProviderCallbackResponse) GetDuplicate() bool {
+func (x *ListVenuePaymentsRequest) GetLimit() int32 {
 	if x != nil {
-		return x.Duplicate
+		return x.Limit
+	}
+	return 0
+}
+
+type ListPaymentsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*Payment             `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPaymentsResponse) Reset() {
+	*x = ListPaymentsResponse{}
+	mi := &file_payment_v1_payment_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPaymentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPaymentsResponse) ProtoMessage() {}
+
+func (x *ListPaymentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPaymentsResponse.ProtoReflect.Descriptor instead.
+func (*ListPaymentsResponse) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ListPaymentsResponse) GetItems() []*Payment {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type ReviewPaymentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PaymentId     string                 `protobuf:"bytes,1,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	Approve       bool                   `protobuf:"varint,2,opt,name=approve,proto3" json:"approve,omitempty"`
+	Note          string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"` // required when rejecting, at most 500 characters
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewPaymentRequest) Reset() {
+	*x = ReviewPaymentRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewPaymentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewPaymentRequest) ProtoMessage() {}
+
+func (x *ReviewPaymentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewPaymentRequest.ProtoReflect.Descriptor instead.
+func (*ReviewPaymentRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ReviewPaymentRequest) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+func (x *ReviewPaymentRequest) GetApprove() bool {
+	if x != nil {
+		return x.Approve
 	}
 	return false
+}
+
+func (x *ReviewPaymentRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type SyncBookingDecisionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncBookingDecisionsRequest) Reset() {
+	*x = SyncBookingDecisionsRequest{}
+	mi := &file_payment_v1_payment_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncBookingDecisionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncBookingDecisionsRequest) ProtoMessage() {}
+
+func (x *SyncBookingDecisionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncBookingDecisionsRequest.ProtoReflect.Descriptor instead.
+func (*SyncBookingDecisionsRequest) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SyncBookingDecisionsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SyncBookingDecisionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Synced        int32                  `protobuf:"varint,1,opt,name=synced,proto3" json:"synced,omitempty"`
+	Pending       int32                  `protobuf:"varint,2,opt,name=pending,proto3" json:"pending,omitempty"` // still waiting after this run
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncBookingDecisionsResponse) Reset() {
+	*x = SyncBookingDecisionsResponse{}
+	mi := &file_payment_v1_payment_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncBookingDecisionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncBookingDecisionsResponse) ProtoMessage() {}
+
+func (x *SyncBookingDecisionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_payment_v1_payment_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncBookingDecisionsResponse.ProtoReflect.Descriptor instead.
+func (*SyncBookingDecisionsResponse) Descriptor() ([]byte, []int) {
+	return file_payment_v1_payment_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SyncBookingDecisionsResponse) GetSynced() int32 {
+	if x != nil {
+		return x.Synced
+	}
+	return 0
+}
+
+func (x *SyncBookingDecisionsResponse) GetPending() int32 {
+	if x != nil {
+		return x.Pending
+	}
+	return 0
 }
 
 var File_payment_v1_payment_proto protoreflect.FileDescriptor
 
 const file_payment_v1_payment_proto_rawDesc = "" +
 	"\n" +
-	"\x18payment/v1/payment.proto\x12\x14badminton.payment.v1\"d\n" +
-	"\x1aCreatePaymentIntentRequest\x12\x1d\n" +
+	"\x18payment/v1/payment.proto\x12\x14badminton.payment.v1\"6\n" +
+	"\x15BookingPaymentRequest\x12\x1d\n" +
 	"\n" +
-	"booking_id\x18\x01 \x01(\tR\tbookingId\x12'\n" +
-	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"E\n" +
-	"\x17GetPaymentIntentRequest\x12*\n" +
-	"\x11payment_intent_id\x18\x01 \x01(\tR\x0fpaymentIntentId\"\xf2\x01\n" +
-	"\rPaymentIntent\x12\x0e\n" +
+	"booking_id\x18\x01 \x01(\tR\tbookingId\"X\n" +
+	"\x1dSubmitTransferEvidenceRequest\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x01 \x01(\tR\tbookingId\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\"x\n" +
+	"\x1cGetBookingPaymentFileRequest\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x01 \x01(\tR\tbookingId\x129\n" +
+	"\x04kind\x18\x02 \x01(\x0e2%.badminton.payment.v1.PaymentFileKindR\x04kind\"R\n" +
+	"\x13FileContentResponse\x12!\n" +
+	"\fcontent_type\x18\x01 \x01(\tR\vcontentType\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\")\n" +
+	"\fVenueRequest\x12\x19\n" +
+	"\bvenue_id\x18\x01 \x01(\tR\avenueId\"/\n" +
+	"\x0ePaymentRequest\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x01 \x01(\tR\tpaymentId\"\xe2\x01\n" +
+	"\x0ePaymentAccount\x12\x19\n" +
+	"\bvenue_id\x18\x01 \x01(\tR\avenueId\x12\x1b\n" +
+	"\tbank_name\x18\x02 \x01(\tR\bbankName\x12%\n" +
+	"\x0eaccount_number\x18\x03 \x01(\tR\raccountNumber\x12!\n" +
+	"\faccount_name\x18\x04 \x01(\tR\vaccountName\x12\x15\n" +
+	"\x06has_qr\x18\x05 \x01(\bR\x05hasQr\x12\x18\n" +
+	"\aversion\x18\x06 \x01(\x03R\aversion\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\tR\tupdatedAt\"x\n" +
+	"\x16PaymentAccountResponse\x12>\n" +
+	"\aaccount\x18\x01 \x01(\v2$.badminton.payment.v1.PaymentAccountR\aaccount\x12\x1e\n" +
+	"\n" +
+	"configured\x18\x02 \x01(\bR\n" +
+	"configured\"\xbe\x01\n" +
+	" UpsertVenuePaymentAccountRequest\x12\x19\n" +
+	"\bvenue_id\x18\x01 \x01(\tR\avenueId\x12\x1b\n" +
+	"\tbank_name\x18\x02 \x01(\tR\bbankName\x12%\n" +
+	"\x0eaccount_number\x18\x03 \x01(\tR\raccountNumber\x12!\n" +
+	"\faccount_name\x18\x04 \x01(\tR\vaccountName\x12\x18\n" +
+	"\aversion\x18\x05 \x01(\x03R\aversion\"R\n" +
+	"\x1bUploadVenuePaymentQRRequest\x12\x19\n" +
+	"\bvenue_id\x18\x01 \x01(\tR\avenueId\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\"\xdd\x05\n" +
+	"\aPayment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
-	"booking_id\x18\x02 \x01(\tR\tbookingId\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\x12\x1d\n" +
+	"booking_id\x18\x02 \x01(\tR\tbookingId\x12\x19\n" +
+	"\bvenue_id\x18\x03 \x01(\tR\avenueId\x12'\n" +
+	"\x0forganization_id\x18\x04 \x01(\tR\x0eorganizationId\x12\x1f\n" +
+	"\vcustomer_id\x18\x05 \x01(\tR\n" +
+	"customerId\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\x12\x16\n" +
+	"\x06method\x18\a \x01(\tR\x06method\x12\x1d\n" +
 	"\n" +
-	"amount_vnd\x18\x04 \x01(\x03R\tamountVnd\x12\x1a\n" +
-	"\bprovider\x18\x05 \x01(\tR\bprovider\x12!\n" +
-	"\fcheckout_url\x18\x06 \x01(\tR\vcheckoutUrl\x12\x1d\n" +
+	"amount_vnd\x18\b \x01(\x03R\tamountVnd\x12-\n" +
+	"\x12transfer_reference\x18\t \x01(\tR\x11transferReference\x12:\n" +
+	"\x05payee\x18\n" +
+	" \x01(\v2$.badminton.payment.v1.PaymentAccountR\x05payee\x12!\n" +
+	"\fhas_evidence\x18\v \x01(\bR\vhasEvidence\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\a \x01(\tR\texpiresAt\x12\x1d\n" +
+	"expires_at\x18\f \x01(\tR\texpiresAt\x12!\n" +
+	"\fsubmitted_at\x18\r \x01(\tR\vsubmittedAt\x12\x1f\n" +
+	"\vreviewed_at\x18\x0e \x01(\tR\n" +
+	"reviewedAt\x12\x1f\n" +
+	"\vreview_note\x18\x0f \x01(\tR\n" +
+	"reviewNote\x12%\n" +
+	"\x0ebooking_synced\x18\x10 \x01(\bR\rbookingSynced\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\b \x01(\tR\tcreatedAt\"T\n" +
-	"\x15PaymentIntentResponse\x12;\n" +
-	"\x06intent\x18\x01 \x01(\v2#.badminton.payment.v1.PaymentIntentR\x06intent\"m\n" +
-	"\x17ProviderCallbackRequest\x12\x1a\n" +
-	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x18\n" +
-	"\apayload\x18\x02 \x01(\fR\apayload\x12\x1c\n" +
-	"\tsignature\x18\x03 \x01(\tR\tsignature\"|\n" +
-	"\x18ProviderCallbackResponse\x12*\n" +
-	"\x11payment_intent_id\x18\x01 \x01(\tR\x0fpaymentIntentId\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1c\n" +
-	"\tduplicate\x18\x03 \x01(\bR\tduplicate2\xef\x02\n" +
-	"\x0ePaymentService\x12t\n" +
-	"\x13CreatePaymentIntent\x120.badminton.payment.v1.CreatePaymentIntentRequest\x1a+.badminton.payment.v1.PaymentIntentResponse\x12n\n" +
-	"\x10GetPaymentIntent\x12-.badminton.payment.v1.GetPaymentIntentRequest\x1a+.badminton.payment.v1.PaymentIntentResponse\x12w\n" +
-	"\x16HandleProviderCallback\x12-.badminton.payment.v1.ProviderCallbackRequest\x1a..badminton.payment.v1.ProviderCallbackResponseBGZEgithub.com/kainguyen/badminton-hub/contracts/gen/payment/v1;paymentv1b\x06proto3"
+	"created_at\x18\x11 \x01(\tR\tcreatedAt\x12\x19\n" +
+	"\bcourt_id\x18\x12 \x01(\tR\acourtId\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x13 \x01(\tR\tlocalDate\x12!\n" +
+	"\fstart_minute\x18\x14 \x01(\x05R\vstartMinute\x12\x1d\n" +
+	"\n" +
+	"end_minute\x18\x15 \x01(\x05R\tendMinute\x12\x1b\n" +
+	"\tstarts_at\x18\x16 \x01(\tR\bstartsAt\"J\n" +
+	"\x0fPaymentResponse\x127\n" +
+	"\apayment\x18\x01 \x01(\v2\x1d.badminton.payment.v1.PaymentR\apayment\"c\n" +
+	"\x18ListVenuePaymentsRequest\x12\x19\n" +
+	"\bvenue_id\x18\x01 \x01(\tR\avenueId\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"K\n" +
+	"\x14ListPaymentsResponse\x123\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.badminton.payment.v1.PaymentR\x05items\"c\n" +
+	"\x14ReviewPaymentRequest\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x01 \x01(\tR\tpaymentId\x12\x18\n" +
+	"\aapprove\x18\x02 \x01(\bR\aapprove\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"3\n" +
+	"\x1bSyncBookingDecisionsRequest\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\"P\n" +
+	"\x1cSyncBookingDecisionsResponse\x12\x16\n" +
+	"\x06synced\x18\x01 \x01(\x05R\x06synced\x12\x18\n" +
+	"\apending\x18\x02 \x01(\x05R\apending*n\n" +
+	"\x0fPaymentFileKind\x12!\n" +
+	"\x1dPAYMENT_FILE_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14PAYMENT_FILE_KIND_QR\x10\x01\x12\x1e\n" +
+	"\x1aPAYMENT_FILE_KIND_EVIDENCE\x10\x022\xe0\n" +
+	"\n" +
+	"\x0ePaymentService\x12i\n" +
+	"\x13StartBookingPayment\x12+.badminton.payment.v1.BookingPaymentRequest\x1a%.badminton.payment.v1.PaymentResponse\x12g\n" +
+	"\x11GetBookingPayment\x12+.badminton.payment.v1.BookingPaymentRequest\x1a%.badminton.payment.v1.PaymentResponse\x12t\n" +
+	"\x16SubmitTransferEvidence\x123.badminton.payment.v1.SubmitTransferEvidenceRequest\x1a%.badminton.payment.v1.PaymentResponse\x12v\n" +
+	"\x15GetBookingPaymentFile\x122.badminton.payment.v1.GetBookingPaymentFileRequest\x1a).badminton.payment.v1.FileContentResponse\x12j\n" +
+	"\x16GetVenuePaymentAccount\x12\".badminton.payment.v1.VenueRequest\x1a,.badminton.payment.v1.PaymentAccountResponse\x12\x81\x01\n" +
+	"\x19UpsertVenuePaymentAccount\x126.badminton.payment.v1.UpsertVenuePaymentAccountRequest\x1a,.badminton.payment.v1.PaymentAccountResponse\x12w\n" +
+	"\x14UploadVenuePaymentQR\x121.badminton.payment.v1.UploadVenuePaymentQRRequest\x1a,.badminton.payment.v1.PaymentAccountResponse\x12b\n" +
+	"\x11GetVenuePaymentQR\x12\".badminton.payment.v1.VenueRequest\x1a).badminton.payment.v1.FileContentResponse\x12o\n" +
+	"\x11ListVenuePayments\x12..badminton.payment.v1.ListVenuePaymentsRequest\x1a*.badminton.payment.v1.ListPaymentsResponse\x12k\n" +
+	"\x18GetTenantPaymentEvidence\x12$.badminton.payment.v1.PaymentRequest\x1a).badminton.payment.v1.FileContentResponse\x12b\n" +
+	"\rReviewPayment\x12*.badminton.payment.v1.ReviewPaymentRequest\x1a%.badminton.payment.v1.PaymentResponse\x12}\n" +
+	"\x14SyncBookingDecisions\x121.badminton.payment.v1.SyncBookingDecisionsRequest\x1a2.badminton.payment.v1.SyncBookingDecisionsResponseBGZEgithub.com/kainguyen/badminton-hub/contracts/gen/payment/v1;paymentv1b\x06proto3"
 
 var (
 	file_payment_v1_payment_proto_rawDescOnce sync.Once
@@ -432,28 +1276,63 @@ func file_payment_v1_payment_proto_rawDescGZIP() []byte {
 	return file_payment_v1_payment_proto_rawDescData
 }
 
-var file_payment_v1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_payment_v1_payment_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_payment_v1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_payment_v1_payment_proto_goTypes = []any{
-	(*CreatePaymentIntentRequest)(nil), // 0: badminton.payment.v1.CreatePaymentIntentRequest
-	(*GetPaymentIntentRequest)(nil),    // 1: badminton.payment.v1.GetPaymentIntentRequest
-	(*PaymentIntent)(nil),              // 2: badminton.payment.v1.PaymentIntent
-	(*PaymentIntentResponse)(nil),      // 3: badminton.payment.v1.PaymentIntentResponse
-	(*ProviderCallbackRequest)(nil),    // 4: badminton.payment.v1.ProviderCallbackRequest
-	(*ProviderCallbackResponse)(nil),   // 5: badminton.payment.v1.ProviderCallbackResponse
+	(PaymentFileKind)(0),                     // 0: badminton.payment.v1.PaymentFileKind
+	(*BookingPaymentRequest)(nil),            // 1: badminton.payment.v1.BookingPaymentRequest
+	(*SubmitTransferEvidenceRequest)(nil),    // 2: badminton.payment.v1.SubmitTransferEvidenceRequest
+	(*GetBookingPaymentFileRequest)(nil),     // 3: badminton.payment.v1.GetBookingPaymentFileRequest
+	(*FileContentResponse)(nil),              // 4: badminton.payment.v1.FileContentResponse
+	(*VenueRequest)(nil),                     // 5: badminton.payment.v1.VenueRequest
+	(*PaymentRequest)(nil),                   // 6: badminton.payment.v1.PaymentRequest
+	(*PaymentAccount)(nil),                   // 7: badminton.payment.v1.PaymentAccount
+	(*PaymentAccountResponse)(nil),           // 8: badminton.payment.v1.PaymentAccountResponse
+	(*UpsertVenuePaymentAccountRequest)(nil), // 9: badminton.payment.v1.UpsertVenuePaymentAccountRequest
+	(*UploadVenuePaymentQRRequest)(nil),      // 10: badminton.payment.v1.UploadVenuePaymentQRRequest
+	(*Payment)(nil),                          // 11: badminton.payment.v1.Payment
+	(*PaymentResponse)(nil),                  // 12: badminton.payment.v1.PaymentResponse
+	(*ListVenuePaymentsRequest)(nil),         // 13: badminton.payment.v1.ListVenuePaymentsRequest
+	(*ListPaymentsResponse)(nil),             // 14: badminton.payment.v1.ListPaymentsResponse
+	(*ReviewPaymentRequest)(nil),             // 15: badminton.payment.v1.ReviewPaymentRequest
+	(*SyncBookingDecisionsRequest)(nil),      // 16: badminton.payment.v1.SyncBookingDecisionsRequest
+	(*SyncBookingDecisionsResponse)(nil),     // 17: badminton.payment.v1.SyncBookingDecisionsResponse
 }
 var file_payment_v1_payment_proto_depIdxs = []int32{
-	2, // 0: badminton.payment.v1.PaymentIntentResponse.intent:type_name -> badminton.payment.v1.PaymentIntent
-	0, // 1: badminton.payment.v1.PaymentService.CreatePaymentIntent:input_type -> badminton.payment.v1.CreatePaymentIntentRequest
-	1, // 2: badminton.payment.v1.PaymentService.GetPaymentIntent:input_type -> badminton.payment.v1.GetPaymentIntentRequest
-	4, // 3: badminton.payment.v1.PaymentService.HandleProviderCallback:input_type -> badminton.payment.v1.ProviderCallbackRequest
-	3, // 4: badminton.payment.v1.PaymentService.CreatePaymentIntent:output_type -> badminton.payment.v1.PaymentIntentResponse
-	3, // 5: badminton.payment.v1.PaymentService.GetPaymentIntent:output_type -> badminton.payment.v1.PaymentIntentResponse
-	5, // 6: badminton.payment.v1.PaymentService.HandleProviderCallback:output_type -> badminton.payment.v1.ProviderCallbackResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0,  // 0: badminton.payment.v1.GetBookingPaymentFileRequest.kind:type_name -> badminton.payment.v1.PaymentFileKind
+	7,  // 1: badminton.payment.v1.PaymentAccountResponse.account:type_name -> badminton.payment.v1.PaymentAccount
+	7,  // 2: badminton.payment.v1.Payment.payee:type_name -> badminton.payment.v1.PaymentAccount
+	11, // 3: badminton.payment.v1.PaymentResponse.payment:type_name -> badminton.payment.v1.Payment
+	11, // 4: badminton.payment.v1.ListPaymentsResponse.items:type_name -> badminton.payment.v1.Payment
+	1,  // 5: badminton.payment.v1.PaymentService.StartBookingPayment:input_type -> badminton.payment.v1.BookingPaymentRequest
+	1,  // 6: badminton.payment.v1.PaymentService.GetBookingPayment:input_type -> badminton.payment.v1.BookingPaymentRequest
+	2,  // 7: badminton.payment.v1.PaymentService.SubmitTransferEvidence:input_type -> badminton.payment.v1.SubmitTransferEvidenceRequest
+	3,  // 8: badminton.payment.v1.PaymentService.GetBookingPaymentFile:input_type -> badminton.payment.v1.GetBookingPaymentFileRequest
+	5,  // 9: badminton.payment.v1.PaymentService.GetVenuePaymentAccount:input_type -> badminton.payment.v1.VenueRequest
+	9,  // 10: badminton.payment.v1.PaymentService.UpsertVenuePaymentAccount:input_type -> badminton.payment.v1.UpsertVenuePaymentAccountRequest
+	10, // 11: badminton.payment.v1.PaymentService.UploadVenuePaymentQR:input_type -> badminton.payment.v1.UploadVenuePaymentQRRequest
+	5,  // 12: badminton.payment.v1.PaymentService.GetVenuePaymentQR:input_type -> badminton.payment.v1.VenueRequest
+	13, // 13: badminton.payment.v1.PaymentService.ListVenuePayments:input_type -> badminton.payment.v1.ListVenuePaymentsRequest
+	6,  // 14: badminton.payment.v1.PaymentService.GetTenantPaymentEvidence:input_type -> badminton.payment.v1.PaymentRequest
+	15, // 15: badminton.payment.v1.PaymentService.ReviewPayment:input_type -> badminton.payment.v1.ReviewPaymentRequest
+	16, // 16: badminton.payment.v1.PaymentService.SyncBookingDecisions:input_type -> badminton.payment.v1.SyncBookingDecisionsRequest
+	12, // 17: badminton.payment.v1.PaymentService.StartBookingPayment:output_type -> badminton.payment.v1.PaymentResponse
+	12, // 18: badminton.payment.v1.PaymentService.GetBookingPayment:output_type -> badminton.payment.v1.PaymentResponse
+	12, // 19: badminton.payment.v1.PaymentService.SubmitTransferEvidence:output_type -> badminton.payment.v1.PaymentResponse
+	4,  // 20: badminton.payment.v1.PaymentService.GetBookingPaymentFile:output_type -> badminton.payment.v1.FileContentResponse
+	8,  // 21: badminton.payment.v1.PaymentService.GetVenuePaymentAccount:output_type -> badminton.payment.v1.PaymentAccountResponse
+	8,  // 22: badminton.payment.v1.PaymentService.UpsertVenuePaymentAccount:output_type -> badminton.payment.v1.PaymentAccountResponse
+	8,  // 23: badminton.payment.v1.PaymentService.UploadVenuePaymentQR:output_type -> badminton.payment.v1.PaymentAccountResponse
+	4,  // 24: badminton.payment.v1.PaymentService.GetVenuePaymentQR:output_type -> badminton.payment.v1.FileContentResponse
+	14, // 25: badminton.payment.v1.PaymentService.ListVenuePayments:output_type -> badminton.payment.v1.ListPaymentsResponse
+	4,  // 26: badminton.payment.v1.PaymentService.GetTenantPaymentEvidence:output_type -> badminton.payment.v1.FileContentResponse
+	12, // 27: badminton.payment.v1.PaymentService.ReviewPayment:output_type -> badminton.payment.v1.PaymentResponse
+	17, // 28: badminton.payment.v1.PaymentService.SyncBookingDecisions:output_type -> badminton.payment.v1.SyncBookingDecisionsResponse
+	17, // [17:29] is the sub-list for method output_type
+	5,  // [5:17] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_payment_v1_payment_proto_init() }
@@ -466,13 +1345,14 @@ func file_payment_v1_payment_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_payment_v1_payment_proto_rawDesc), len(file_payment_v1_payment_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   6,
+			NumEnums:      1,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_payment_v1_payment_proto_goTypes,
 		DependencyIndexes: file_payment_v1_payment_proto_depIdxs,
+		EnumInfos:         file_payment_v1_payment_proto_enumTypes,
 		MessageInfos:      file_payment_v1_payment_proto_msgTypes,
 	}.Build()
 	File_payment_v1_payment_proto = out.File

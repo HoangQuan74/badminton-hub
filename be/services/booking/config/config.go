@@ -19,10 +19,15 @@ type Config struct {
 	// CATALOG_BOOKING_CONTEXT_SECRET.
 	CatalogContextSecret string        `env:"BOOKING_CATALOG_CONTEXT_SECRET,required"`
 	CatalogGRPCTarget    string        `env:"BOOKING_CATALOG_GRPC_TARGET,required"`
-	HoldTTL              time.Duration `env:"BOOKING_HOLD_TTL" envDefault:"5m"`
-	// Optional service callers: Cron (ExpireHolds) and Payment (GetPayableBooking).
+	HoldTTL              time.Duration `env:"BOOKING_HOLD_TTL" envDefault:"15m"`
+	// Optional service callers: Cron (ExpireHolds) and Payment (payment RPCs).
 	CronContextSecret    string `env:"BOOKING_CRON_CONTEXT_SECRET"`
 	PaymentContextSecret string `env:"BOOKING_PAYMENT_CONTEXT_SECRET"`
+	// Empty brokers disable the relay; events stay pending in the outbox.
+	KafkaBrokers       []string      `env:"BOOKING_KAFKA_BROKERS" envSeparator:","`
+	KafkaClientID      string        `env:"BOOKING_KAFKA_CLIENT_ID" envDefault:"badminton-hub-booking"`
+	OutboxPollInterval time.Duration `env:"BOOKING_OUTBOX_POLL_INTERVAL" envDefault:"1s"`
+	OutboxBatchSize    int32         `env:"BOOKING_OUTBOX_BATCH_SIZE" envDefault:"100"`
 }
 
 func Load() (Config, error) {

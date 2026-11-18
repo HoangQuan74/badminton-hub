@@ -3,6 +3,7 @@ import { BookingStatus } from './booking.types'
 
 export const statusKeys: Record<BookingStatus, TranslationKey> = {
   PENDING_PAYMENT: 'booking.status.PENDING_PAYMENT',
+  PAYMENT_REVIEW: 'booking.status.PAYMENT_REVIEW',
   CONFIRMED: 'booking.status.CONFIRMED',
   PAYMENT_FAILED: 'booking.status.PAYMENT_FAILED',
   EXPIRED: 'booking.status.EXPIRED',

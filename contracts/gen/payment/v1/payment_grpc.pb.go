@@ -19,26 +19,54 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PaymentService_CreatePaymentIntent_FullMethodName    = "/badminton.payment.v1.PaymentService/CreatePaymentIntent"
-	PaymentService_GetPaymentIntent_FullMethodName       = "/badminton.payment.v1.PaymentService/GetPaymentIntent"
-	PaymentService_HandleProviderCallback_FullMethodName = "/badminton.payment.v1.PaymentService/HandleProviderCallback"
+	PaymentService_StartBookingPayment_FullMethodName       = "/badminton.payment.v1.PaymentService/StartBookingPayment"
+	PaymentService_GetBookingPayment_FullMethodName         = "/badminton.payment.v1.PaymentService/GetBookingPayment"
+	PaymentService_SubmitTransferEvidence_FullMethodName    = "/badminton.payment.v1.PaymentService/SubmitTransferEvidence"
+	PaymentService_GetBookingPaymentFile_FullMethodName     = "/badminton.payment.v1.PaymentService/GetBookingPaymentFile"
+	PaymentService_GetVenuePaymentAccount_FullMethodName    = "/badminton.payment.v1.PaymentService/GetVenuePaymentAccount"
+	PaymentService_UpsertVenuePaymentAccount_FullMethodName = "/badminton.payment.v1.PaymentService/UpsertVenuePaymentAccount"
+	PaymentService_UploadVenuePaymentQR_FullMethodName      = "/badminton.payment.v1.PaymentService/UploadVenuePaymentQR"
+	PaymentService_GetVenuePaymentQR_FullMethodName         = "/badminton.payment.v1.PaymentService/GetVenuePaymentQR"
+	PaymentService_ListVenuePayments_FullMethodName         = "/badminton.payment.v1.PaymentService/ListVenuePayments"
+	PaymentService_GetTenantPaymentEvidence_FullMethodName  = "/badminton.payment.v1.PaymentService/GetTenantPaymentEvidence"
+	PaymentService_ReviewPayment_FullMethodName             = "/badminton.payment.v1.PaymentService/ReviewPayment"
+	PaymentService_SyncBookingDecisions_FullMethodName      = "/badminton.payment.v1.PaymentService/SyncBookingDecisions"
 )
 
 // PaymentServiceClient is the client API for PaymentService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// PaymentService owns payment intents, provider callbacks, refunds and
-// payouts. It never writes booking state: it reads the payable amount from
-// Booking (GetPayableBooking) and publishes payment.succeeded.v1 /
-// payment.failed.v1, which Booking consumes idempotently. MVP providers are
-// simulated. Implementation is scheduled with MVP section 5.
+// PaymentService owns venue payout accounts, payments, transfer evidence and
+// (later) refunds and payouts. MVP payments are manual bank transfers straight
+// to the venue's account: the customer uploads transfer evidence and the
+// venue's owner or staff approves or rejects it. Payment never writes booking
+// state; it reads the payable amount from Booking (GetPayableBooking) and
+// reports decisions through Booking.SubmitPayment / ApplyPaymentDecision.
+// Online providers and signed callbacks are a later phase.
 type PaymentServiceClient interface {
-	CreatePaymentIntent(ctx context.Context, in *CreatePaymentIntentRequest, opts ...grpc.CallOption) (*PaymentIntentResponse, error)
-	GetPaymentIntent(ctx context.Context, in *GetPaymentIntentRequest, opts ...grpc.CallOption) (*PaymentIntentResponse, error)
-	// HandleProviderCallback verifies the provider signature and deduplicates by
-	// provider event ID; duplicates return the stored result.
-	HandleProviderCallback(ctx context.Context, in *ProviderCallbackRequest, opts ...grpc.CallOption) (*ProviderCallbackResponse, error)
+	// Customer (User Gateway context with a snapshot). Payments are addressed by
+	// booking; other customers' bookings answer NOT_FOUND.
+	// StartBookingPayment returns the open payment or creates one with a
+	// snapshot of the venue account; repeating it is safe.
+	StartBookingPayment(ctx context.Context, in *BookingPaymentRequest, opts ...grpc.CallOption) (*PaymentResponse, error)
+	GetBookingPayment(ctx context.Context, in *BookingPaymentRequest, opts ...grpc.CallOption) (*PaymentResponse, error)
+	SubmitTransferEvidence(ctx context.Context, in *SubmitTransferEvidenceRequest, opts ...grpc.CallOption) (*PaymentResponse, error)
+	GetBookingPaymentFile(ctx context.Context, in *GetBookingPaymentFileRequest, opts ...grpc.CallOption) (*FileContentResponse, error)
+	// Tenant. Reading needs venue access; changing the account needs the venue
+	// owner (a staff permission is planned).
+	GetVenuePaymentAccount(ctx context.Context, in *VenueRequest, opts ...grpc.CallOption) (*PaymentAccountResponse, error)
+	UpsertVenuePaymentAccount(ctx context.Context, in *UpsertVenuePaymentAccountRequest, opts ...grpc.CallOption) (*PaymentAccountResponse, error)
+	UploadVenuePaymentQR(ctx context.Context, in *UploadVenuePaymentQRRequest, opts ...grpc.CallOption) (*PaymentAccountResponse, error)
+	GetVenuePaymentQR(ctx context.Context, in *VenueRequest, opts ...grpc.CallOption) (*FileContentResponse, error)
+	ListVenuePayments(ctx context.Context, in *ListVenuePaymentsRequest, opts ...grpc.CallOption) (*ListPaymentsResponse, error)
+	GetTenantPaymentEvidence(ctx context.Context, in *PaymentRequest, opts ...grpc.CallOption) (*FileContentResponse, error)
+	// ReviewPayment records the decision, then applies it to Booking. When
+	// Booking is unreachable the decision stays recorded with booking_synced =
+	// false and Cron retries it (SyncBookingDecisions).
+	ReviewPayment(ctx context.Context, in *ReviewPaymentRequest, opts ...grpc.CallOption) (*PaymentResponse, error)
+	// Cron.
+	SyncBookingDecisions(ctx context.Context, in *SyncBookingDecisionsRequest, opts ...grpc.CallOption) (*SyncBookingDecisionsResponse, error)
 }
 
 type paymentServiceClient struct {
@@ -49,30 +77,120 @@ func NewPaymentServiceClient(cc grpc.ClientConnInterface) PaymentServiceClient {
 	return &paymentServiceClient{cc}
 }
 
-func (c *paymentServiceClient) CreatePaymentIntent(ctx context.Context, in *CreatePaymentIntentRequest, opts ...grpc.CallOption) (*PaymentIntentResponse, error) {
+func (c *paymentServiceClient) StartBookingPayment(ctx context.Context, in *BookingPaymentRequest, opts ...grpc.CallOption) (*PaymentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PaymentIntentResponse)
-	err := c.cc.Invoke(ctx, PaymentService_CreatePaymentIntent_FullMethodName, in, out, cOpts...)
+	out := new(PaymentResponse)
+	err := c.cc.Invoke(ctx, PaymentService_StartBookingPayment_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paymentServiceClient) GetPaymentIntent(ctx context.Context, in *GetPaymentIntentRequest, opts ...grpc.CallOption) (*PaymentIntentResponse, error) {
+func (c *paymentServiceClient) GetBookingPayment(ctx context.Context, in *BookingPaymentRequest, opts ...grpc.CallOption) (*PaymentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PaymentIntentResponse)
-	err := c.cc.Invoke(ctx, PaymentService_GetPaymentIntent_FullMethodName, in, out, cOpts...)
+	out := new(PaymentResponse)
+	err := c.cc.Invoke(ctx, PaymentService_GetBookingPayment_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *paymentServiceClient) HandleProviderCallback(ctx context.Context, in *ProviderCallbackRequest, opts ...grpc.CallOption) (*ProviderCallbackResponse, error) {
+func (c *paymentServiceClient) SubmitTransferEvidence(ctx context.Context, in *SubmitTransferEvidenceRequest, opts ...grpc.CallOption) (*PaymentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ProviderCallbackResponse)
-	err := c.cc.Invoke(ctx, PaymentService_HandleProviderCallback_FullMethodName, in, out, cOpts...)
+	out := new(PaymentResponse)
+	err := c.cc.Invoke(ctx, PaymentService_SubmitTransferEvidence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) GetBookingPaymentFile(ctx context.Context, in *GetBookingPaymentFileRequest, opts ...grpc.CallOption) (*FileContentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileContentResponse)
+	err := c.cc.Invoke(ctx, PaymentService_GetBookingPaymentFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) GetVenuePaymentAccount(ctx context.Context, in *VenueRequest, opts ...grpc.CallOption) (*PaymentAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PaymentAccountResponse)
+	err := c.cc.Invoke(ctx, PaymentService_GetVenuePaymentAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) UpsertVenuePaymentAccount(ctx context.Context, in *UpsertVenuePaymentAccountRequest, opts ...grpc.CallOption) (*PaymentAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PaymentAccountResponse)
+	err := c.cc.Invoke(ctx, PaymentService_UpsertVenuePaymentAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) UploadVenuePaymentQR(ctx context.Context, in *UploadVenuePaymentQRRequest, opts ...grpc.CallOption) (*PaymentAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PaymentAccountResponse)
+	err := c.cc.Invoke(ctx, PaymentService_UploadVenuePaymentQR_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) GetVenuePaymentQR(ctx context.Context, in *VenueRequest, opts ...grpc.CallOption) (*FileContentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileContentResponse)
+	err := c.cc.Invoke(ctx, PaymentService_GetVenuePaymentQR_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) ListVenuePayments(ctx context.Context, in *ListVenuePaymentsRequest, opts ...grpc.CallOption) (*ListPaymentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPaymentsResponse)
+	err := c.cc.Invoke(ctx, PaymentService_ListVenuePayments_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) GetTenantPaymentEvidence(ctx context.Context, in *PaymentRequest, opts ...grpc.CallOption) (*FileContentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileContentResponse)
+	err := c.cc.Invoke(ctx, PaymentService_GetTenantPaymentEvidence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) ReviewPayment(ctx context.Context, in *ReviewPaymentRequest, opts ...grpc.CallOption) (*PaymentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PaymentResponse)
+	err := c.cc.Invoke(ctx, PaymentService_ReviewPayment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentServiceClient) SyncBookingDecisions(ctx context.Context, in *SyncBookingDecisionsRequest, opts ...grpc.CallOption) (*SyncBookingDecisionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncBookingDecisionsResponse)
+	err := c.cc.Invoke(ctx, PaymentService_SyncBookingDecisions_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -83,17 +201,36 @@ func (c *paymentServiceClient) HandleProviderCallback(ctx context.Context, in *P
 // All implementations must embed UnimplementedPaymentServiceServer
 // for forward compatibility.
 //
-// PaymentService owns payment intents, provider callbacks, refunds and
-// payouts. It never writes booking state: it reads the payable amount from
-// Booking (GetPayableBooking) and publishes payment.succeeded.v1 /
-// payment.failed.v1, which Booking consumes idempotently. MVP providers are
-// simulated. Implementation is scheduled with MVP section 5.
+// PaymentService owns venue payout accounts, payments, transfer evidence and
+// (later) refunds and payouts. MVP payments are manual bank transfers straight
+// to the venue's account: the customer uploads transfer evidence and the
+// venue's owner or staff approves or rejects it. Payment never writes booking
+// state; it reads the payable amount from Booking (GetPayableBooking) and
+// reports decisions through Booking.SubmitPayment / ApplyPaymentDecision.
+// Online providers and signed callbacks are a later phase.
 type PaymentServiceServer interface {
-	CreatePaymentIntent(context.Context, *CreatePaymentIntentRequest) (*PaymentIntentResponse, error)
-	GetPaymentIntent(context.Context, *GetPaymentIntentRequest) (*PaymentIntentResponse, error)
-	// HandleProviderCallback verifies the provider signature and deduplicates by
-	// provider event ID; duplicates return the stored result.
-	HandleProviderCallback(context.Context, *ProviderCallbackRequest) (*ProviderCallbackResponse, error)
+	// Customer (User Gateway context with a snapshot). Payments are addressed by
+	// booking; other customers' bookings answer NOT_FOUND.
+	// StartBookingPayment returns the open payment or creates one with a
+	// snapshot of the venue account; repeating it is safe.
+	StartBookingPayment(context.Context, *BookingPaymentRequest) (*PaymentResponse, error)
+	GetBookingPayment(context.Context, *BookingPaymentRequest) (*PaymentResponse, error)
+	SubmitTransferEvidence(context.Context, *SubmitTransferEvidenceRequest) (*PaymentResponse, error)
+	GetBookingPaymentFile(context.Context, *GetBookingPaymentFileRequest) (*FileContentResponse, error)
+	// Tenant. Reading needs venue access; changing the account needs the venue
+	// owner (a staff permission is planned).
+	GetVenuePaymentAccount(context.Context, *VenueRequest) (*PaymentAccountResponse, error)
+	UpsertVenuePaymentAccount(context.Context, *UpsertVenuePaymentAccountRequest) (*PaymentAccountResponse, error)
+	UploadVenuePaymentQR(context.Context, *UploadVenuePaymentQRRequest) (*PaymentAccountResponse, error)
+	GetVenuePaymentQR(context.Context, *VenueRequest) (*FileContentResponse, error)
+	ListVenuePayments(context.Context, *ListVenuePaymentsRequest) (*ListPaymentsResponse, error)
+	GetTenantPaymentEvidence(context.Context, *PaymentRequest) (*FileContentResponse, error)
+	// ReviewPayment records the decision, then applies it to Booking. When
+	// Booking is unreachable the decision stays recorded with booking_synced =
+	// false and Cron retries it (SyncBookingDecisions).
+	ReviewPayment(context.Context, *ReviewPaymentRequest) (*PaymentResponse, error)
+	// Cron.
+	SyncBookingDecisions(context.Context, *SyncBookingDecisionsRequest) (*SyncBookingDecisionsResponse, error)
 	mustEmbedUnimplementedPaymentServiceServer()
 }
 
@@ -104,14 +241,41 @@ type PaymentServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedPaymentServiceServer struct{}
 
-func (UnimplementedPaymentServiceServer) CreatePaymentIntent(context.Context, *CreatePaymentIntentRequest) (*PaymentIntentResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method CreatePaymentIntent not implemented")
+func (UnimplementedPaymentServiceServer) StartBookingPayment(context.Context, *BookingPaymentRequest) (*PaymentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StartBookingPayment not implemented")
 }
-func (UnimplementedPaymentServiceServer) GetPaymentIntent(context.Context, *GetPaymentIntentRequest) (*PaymentIntentResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GetPaymentIntent not implemented")
+func (UnimplementedPaymentServiceServer) GetBookingPayment(context.Context, *BookingPaymentRequest) (*PaymentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetBookingPayment not implemented")
 }
-func (UnimplementedPaymentServiceServer) HandleProviderCallback(context.Context, *ProviderCallbackRequest) (*ProviderCallbackResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method HandleProviderCallback not implemented")
+func (UnimplementedPaymentServiceServer) SubmitTransferEvidence(context.Context, *SubmitTransferEvidenceRequest) (*PaymentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SubmitTransferEvidence not implemented")
+}
+func (UnimplementedPaymentServiceServer) GetBookingPaymentFile(context.Context, *GetBookingPaymentFileRequest) (*FileContentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetBookingPaymentFile not implemented")
+}
+func (UnimplementedPaymentServiceServer) GetVenuePaymentAccount(context.Context, *VenueRequest) (*PaymentAccountResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetVenuePaymentAccount not implemented")
+}
+func (UnimplementedPaymentServiceServer) UpsertVenuePaymentAccount(context.Context, *UpsertVenuePaymentAccountRequest) (*PaymentAccountResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpsertVenuePaymentAccount not implemented")
+}
+func (UnimplementedPaymentServiceServer) UploadVenuePaymentQR(context.Context, *UploadVenuePaymentQRRequest) (*PaymentAccountResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UploadVenuePaymentQR not implemented")
+}
+func (UnimplementedPaymentServiceServer) GetVenuePaymentQR(context.Context, *VenueRequest) (*FileContentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetVenuePaymentQR not implemented")
+}
+func (UnimplementedPaymentServiceServer) ListVenuePayments(context.Context, *ListVenuePaymentsRequest) (*ListPaymentsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListVenuePayments not implemented")
+}
+func (UnimplementedPaymentServiceServer) GetTenantPaymentEvidence(context.Context, *PaymentRequest) (*FileContentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetTenantPaymentEvidence not implemented")
+}
+func (UnimplementedPaymentServiceServer) ReviewPayment(context.Context, *ReviewPaymentRequest) (*PaymentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReviewPayment not implemented")
+}
+func (UnimplementedPaymentServiceServer) SyncBookingDecisions(context.Context, *SyncBookingDecisionsRequest) (*SyncBookingDecisionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SyncBookingDecisions not implemented")
 }
 func (UnimplementedPaymentServiceServer) mustEmbedUnimplementedPaymentServiceServer() {}
 func (UnimplementedPaymentServiceServer) testEmbeddedByValue()                        {}
@@ -134,56 +298,218 @@ func RegisterPaymentServiceServer(s grpc.ServiceRegistrar, srv PaymentServiceSer
 	s.RegisterService(&PaymentService_ServiceDesc, srv)
 }
 
-func _PaymentService_CreatePaymentIntent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CreatePaymentIntentRequest)
+func _PaymentService_StartBookingPayment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BookingPaymentRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaymentServiceServer).CreatePaymentIntent(ctx, in)
+		return srv.(PaymentServiceServer).StartBookingPayment(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: PaymentService_CreatePaymentIntent_FullMethodName,
+		FullMethod: PaymentService_StartBookingPayment_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaymentServiceServer).CreatePaymentIntent(ctx, req.(*CreatePaymentIntentRequest))
+		return srv.(PaymentServiceServer).StartBookingPayment(ctx, req.(*BookingPaymentRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _PaymentService_GetPaymentIntent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetPaymentIntentRequest)
+func _PaymentService_GetBookingPayment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BookingPaymentRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaymentServiceServer).GetPaymentIntent(ctx, in)
+		return srv.(PaymentServiceServer).GetBookingPayment(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: PaymentService_GetPaymentIntent_FullMethodName,
+		FullMethod: PaymentService_GetBookingPayment_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaymentServiceServer).GetPaymentIntent(ctx, req.(*GetPaymentIntentRequest))
+		return srv.(PaymentServiceServer).GetBookingPayment(ctx, req.(*BookingPaymentRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _PaymentService_HandleProviderCallback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ProviderCallbackRequest)
+func _PaymentService_SubmitTransferEvidence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitTransferEvidenceRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(PaymentServiceServer).HandleProviderCallback(ctx, in)
+		return srv.(PaymentServiceServer).SubmitTransferEvidence(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: PaymentService_HandleProviderCallback_FullMethodName,
+		FullMethod: PaymentService_SubmitTransferEvidence_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(PaymentServiceServer).HandleProviderCallback(ctx, req.(*ProviderCallbackRequest))
+		return srv.(PaymentServiceServer).SubmitTransferEvidence(ctx, req.(*SubmitTransferEvidenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_GetBookingPaymentFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBookingPaymentFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).GetBookingPaymentFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_GetBookingPaymentFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).GetBookingPaymentFile(ctx, req.(*GetBookingPaymentFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_GetVenuePaymentAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VenueRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).GetVenuePaymentAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_GetVenuePaymentAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).GetVenuePaymentAccount(ctx, req.(*VenueRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_UpsertVenuePaymentAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpsertVenuePaymentAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).UpsertVenuePaymentAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_UpsertVenuePaymentAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).UpsertVenuePaymentAccount(ctx, req.(*UpsertVenuePaymentAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_UploadVenuePaymentQR_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UploadVenuePaymentQRRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).UploadVenuePaymentQR(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_UploadVenuePaymentQR_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).UploadVenuePaymentQR(ctx, req.(*UploadVenuePaymentQRRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_GetVenuePaymentQR_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VenueRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).GetVenuePaymentQR(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_GetVenuePaymentQR_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).GetVenuePaymentQR(ctx, req.(*VenueRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_ListVenuePayments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListVenuePaymentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).ListVenuePayments(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_ListVenuePayments_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).ListVenuePayments(ctx, req.(*ListVenuePaymentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_GetTenantPaymentEvidence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PaymentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).GetTenantPaymentEvidence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_GetTenantPaymentEvidence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).GetTenantPaymentEvidence(ctx, req.(*PaymentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_ReviewPayment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewPaymentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).ReviewPayment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_ReviewPayment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).ReviewPayment(ctx, req.(*ReviewPaymentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentService_SyncBookingDecisions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncBookingDecisionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentServiceServer).SyncBookingDecisions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentService_SyncBookingDecisions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentServiceServer).SyncBookingDecisions(ctx, req.(*SyncBookingDecisionsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -196,16 +522,52 @@ var PaymentService_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*PaymentServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "CreatePaymentIntent",
-			Handler:    _PaymentService_CreatePaymentIntent_Handler,
+			MethodName: "StartBookingPayment",
+			Handler:    _PaymentService_StartBookingPayment_Handler,
 		},
 		{
-			MethodName: "GetPaymentIntent",
-			Handler:    _PaymentService_GetPaymentIntent_Handler,
+			MethodName: "GetBookingPayment",
+			Handler:    _PaymentService_GetBookingPayment_Handler,
 		},
 		{
-			MethodName: "HandleProviderCallback",
-			Handler:    _PaymentService_HandleProviderCallback_Handler,
+			MethodName: "SubmitTransferEvidence",
+			Handler:    _PaymentService_SubmitTransferEvidence_Handler,
+		},
+		{
+			MethodName: "GetBookingPaymentFile",
+			Handler:    _PaymentService_GetBookingPaymentFile_Handler,
+		},
+		{
+			MethodName: "GetVenuePaymentAccount",
+			Handler:    _PaymentService_GetVenuePaymentAccount_Handler,
+		},
+		{
+			MethodName: "UpsertVenuePaymentAccount",
+			Handler:    _PaymentService_UpsertVenuePaymentAccount_Handler,
+		},
+		{
+			MethodName: "UploadVenuePaymentQR",
+			Handler:    _PaymentService_UploadVenuePaymentQR_Handler,
+		},
+		{
+			MethodName: "GetVenuePaymentQR",
+			Handler:    _PaymentService_GetVenuePaymentQR_Handler,
+		},
+		{
+			MethodName: "ListVenuePayments",
+			Handler:    _PaymentService_ListVenuePayments_Handler,
+		},
+		{
+			MethodName: "GetTenantPaymentEvidence",
+			Handler:    _PaymentService_GetTenantPaymentEvidence_Handler,
+		},
+		{
+			MethodName: "ReviewPayment",
+			Handler:    _PaymentService_ReviewPayment_Handler,
+		},
+		{
+			MethodName: "SyncBookingDecisions",
+			Handler:    _PaymentService_SyncBookingDecisions_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

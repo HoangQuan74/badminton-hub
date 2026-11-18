@@ -178,15 +178,16 @@ func (r *Repository) ExpireOverdueHolds(ctx context.Context, limit int32) (int, 
 			skipped = true
 			return nil
 		}
-		ids, err := queries.LockOverdueHolds(ctx, limit)
-		if err != nil || len(ids) == 0 {
-			return err
-		}
-		if err := queries.ExpireHolds(ctx, ids); err != nil {
+		rows, err := queries.ExpireOverdueHolds(ctx, limit)
+		if err != nil {
 			return fmt.Errorf("expire holds: %w", err)
 		}
-		expired = len(ids)
-		return postgresHelper.ReleaseExpiredHolds(ctx, queries, ids)
+		items := make([]postgresHelper.ExpiredHold, 0, len(rows))
+		for _, row := range rows {
+			items = append(items, postgresHelper.ExpiredHold{ID: row.ID, FromStatus: row.FromStatus})
+		}
+		expired = len(items)
+		return postgresHelper.ReleaseExpiredHolds(ctx, queries, items)
 	})
 	if err != nil {
 		return 0, false, err
@@ -208,6 +209,97 @@ func (r *Repository) ListActiveOccupancies(ctx context.Context, venueIDs []strin
 		items = append(items, model.Occupancy{VenueID: row.VenueID.String(), CourtID: row.CourtID.String(), StartsAt: row.StartsAt, EndsAt: row.EndsAt})
 	}
 	return items, nil
+}
+
+func (r *Repository) TransitionBooking(ctx context.Context, bookingID string, decide func(model.Booking) (*bookingDomain.StatusChange, error)) (model.Booking, error) {
+	id, err := uuid.Parse(bookingID)
+	if err != nil {
+		return model.Booking{}, bookingException.ErrNotFound
+	}
+	var result model.Booking
+	err = transaction.WithinTransaction(ctx, r.pool, func(tx pgx.Tx) error {
+		queries := db.New(tx)
+		row, err := queries.LockBooking(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return bookingException.ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("lock booking: %w", err)
+		}
+		current, err := bookingModel(db.GetBookingRow(row))
+		if err != nil {
+			return err
+		}
+		change, err := decide(current)
+		if err != nil || change == nil {
+			result = current
+			return err
+		}
+		if !bookingDomain.CanTransition(current.Status, change.To) {
+			return bookingException.ErrBookingNotPayable
+		}
+		expires := pgtype.Timestamptz{}
+		if change.HoldExpiresAt != nil {
+			expires = pgtype.Timestamptz{Time: *change.HoldExpiresAt, Valid: true}
+		}
+		if err := queries.UpdateBookingStatus(ctx, db.UpdateBookingStatusParams{ID: id, Status: change.To, HoldExpiresAt: expires}); err != nil {
+			return fmt.Errorf("update booking status: %w", err)
+		}
+		actor := pgtype.UUID{}
+		if change.ActorID != "" {
+			actorID, err := uuid.Parse(change.ActorID)
+			if err != nil {
+				return bookingException.ErrInvalidInput
+			}
+			actor = pgtype.UUID{Bytes: actorID, Valid: true}
+		}
+		if err := queries.InsertBookingTransition(ctx, db.InsertBookingTransitionParams{
+			ID: uuid.New(), BookingID: id, FromStatus: pgtype.Text{String: current.Status, Valid: true}, ToStatus: change.To,
+			ActorType: change.ActorType, ActorID: actor, Reason: change.Reason,
+		}); err != nil {
+			return fmt.Errorf("insert booking transition: %w", err)
+		}
+		if change.ReleaseCourt {
+			if err := queries.DeactivateOccupancies(ctx, []uuid.UUID{id}); err != nil {
+				return fmt.Errorf("release court: %w", err)
+			}
+		}
+		if event := change.Event; event != nil {
+			if err := insertOutboxEvent(ctx, queries, *event); err != nil {
+				return err
+			}
+		}
+		current.Status = change.To
+		current.HoldExpiresAt = change.HoldExpiresAt
+		result = current
+		return nil
+	})
+	if err != nil {
+		return model.Booking{}, err
+	}
+	return result, nil
+}
+
+func insertOutboxEvent(ctx context.Context, queries *db.Queries, event model.OutboxEvent) error {
+	ids, err := parseIDs(event.ID, event.AggregateID)
+	if err != nil {
+		return err
+	}
+	organization := pgtype.UUID{}
+	if event.OrganizationID != "" {
+		organizationID, err := uuid.Parse(event.OrganizationID)
+		if err != nil {
+			return bookingException.ErrInvalidInput
+		}
+		organization = pgtype.UUID{Bytes: organizationID, Valid: true}
+	}
+	if err := queries.InsertBookingOutboxEvent(ctx, db.InsertBookingOutboxEventParams{
+		ID: ids[0], EventType: event.EventType, Topic: event.Topic, MessageKey: event.Key, AggregateID: ids[1],
+		OrganizationID: organization, Payload: event.Payload, OccurredAt: event.OccurredAt,
+	}); err != nil {
+		return fmt.Errorf("insert outbox event: %w", err)
+	}
+	return nil
 }
 
 func bookingModel(row db.GetBookingRow) (model.Booking, error) {

@@ -1,5 +1,5 @@
 export const BookingStatus = {
-  PendingPayment: 'PENDING_PAYMENT', Confirmed: 'CONFIRMED', PaymentFailed: 'PAYMENT_FAILED', Expired: 'EXPIRED',
+  PendingPayment: 'PENDING_PAYMENT', PaymentReview: 'PAYMENT_REVIEW', Confirmed: 'CONFIRMED', PaymentFailed: 'PAYMENT_FAILED', Expired: 'EXPIRED',
   CheckedIn: 'CHECKED_IN', Completed: 'COMPLETED', Cancelled: 'CANCELLED'
 } as const
 export type BookingStatus = typeof BookingStatus[keyof typeof BookingStatus]

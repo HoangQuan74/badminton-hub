@@ -19,12 +19,23 @@ and table.
 
 `booking.bookings` rows share their ID with a `court_occupancies` row
 (`kind = BOOKING`). A hold is `PENDING_PAYMENT` until `hold_expires_at`
-(`BOOKING_HOLD_TTL`, default 5m). The state machine lives in
+(`BOOKING_HOLD_TTL`, default 15m, long enough for a manual bank transfer).
+When the customer submits transfer evidence, Payment calls `SubmitPayment` and
+the booking waits in `PAYMENT_REVIEW` with `hold_expires_at = starts_at`; the
+venue's decision arrives through `ApplyPaymentDecision` (`CONFIRMED`, or
+`PAYMENT_FAILED` which frees the court). A review nobody decided expires at the
+start time like any other hold. Both RPCs return the current booking when the
+same step is repeated and answer `BOOKING_NOT_PAYABLE` otherwise. The state machine lives in
 `internal/domain/booking/booking_state.go`; every change writes
 `booking_transitions`. Overdue holds on a court are expired lazily under the
 court lock and in batches by Cron (`ExpireHolds`); availability ignores overdue
 holds, so correctness never waits for Cron. Prices come from Catalog
 `QuotePrice` and are stored in `pricing_snapshot`.
+
+Confirmation writes `booking.confirmed.v1` to `booking.outbox_events` in the
+same transaction. The in-process relay publishes it to the `booking.events`
+topic (key `booking_id`) when `BOOKING_KAFKA_BROKERS` is set; otherwise events
+stay pending.
 
 ## Dependencies and trust
 
@@ -35,7 +46,8 @@ holds, so correctness never waits for Cron. Prices come from Catalog
   `BOOKING_CATALOG_CONTEXT_SECRET` (issuer `booking`). Booking resolves a
   court's venue, tenant and timezone from Catalog and never trusts IDs from
   callers. Catalog failures fail the request with `DEPENDENCY_UNAVAILABLE`.
-- Cron → Booking (`ExpireHolds`) and Payment → Booking (`GetPayableBooking`)
+- Cron → Booking (`ExpireHolds`) and Payment → Booking (`GetPayableBooking`,
+  `SubmitPayment`, `ApplyPaymentDecision`)
   use their own signed contexts (`BOOKING_CRON_CONTEXT_SECRET`,
   `BOOKING_PAYMENT_CONTEXT_SECRET`); they never act as users.
 - Create commands require an idempotency key scoped by actor and operation;

@@ -82,3 +82,17 @@ type BookingIdempotencyKey struct {
 	ResourceID     pgtype.UUID
 	CreatedAt      time.Time
 }
+
+type BookingOutboxEvent struct {
+	ID             uuid.UUID
+	EventType      string
+	Topic          string
+	MessageKey     string
+	AggregateID    uuid.UUID
+	OrganizationID pgtype.UUID
+	Payload        []byte
+	OccurredAt     time.Time
+	PublishedAt    pgtype.Timestamptz
+	Attempts       int32
+	LastError      pgtype.Text
+}

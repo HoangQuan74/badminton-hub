@@ -19,13 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	BookingService_CreateHold_FullMethodName         = "/badminton.booking.v1.BookingService/CreateHold"
-	BookingService_GetMyBooking_FullMethodName       = "/badminton.booking.v1.BookingService/GetMyBooking"
-	BookingService_ListMyBookings_FullMethodName     = "/badminton.booking.v1.BookingService/ListMyBookings"
-	BookingService_GetAvailability_FullMethodName    = "/badminton.booking.v1.BookingService/GetAvailability"
-	BookingService_SearchAvailability_FullMethodName = "/badminton.booking.v1.BookingService/SearchAvailability"
-	BookingService_ExpireHolds_FullMethodName        = "/badminton.booking.v1.BookingService/ExpireHolds"
-	BookingService_GetPayableBooking_FullMethodName  = "/badminton.booking.v1.BookingService/GetPayableBooking"
+	BookingService_CreateHold_FullMethodName           = "/badminton.booking.v1.BookingService/CreateHold"
+	BookingService_GetMyBooking_FullMethodName         = "/badminton.booking.v1.BookingService/GetMyBooking"
+	BookingService_ListMyBookings_FullMethodName       = "/badminton.booking.v1.BookingService/ListMyBookings"
+	BookingService_GetAvailability_FullMethodName      = "/badminton.booking.v1.BookingService/GetAvailability"
+	BookingService_SearchAvailability_FullMethodName   = "/badminton.booking.v1.BookingService/SearchAvailability"
+	BookingService_ExpireHolds_FullMethodName          = "/badminton.booking.v1.BookingService/ExpireHolds"
+	BookingService_GetPayableBooking_FullMethodName    = "/badminton.booking.v1.BookingService/GetPayableBooking"
+	BookingService_SubmitPayment_FullMethodName        = "/badminton.booking.v1.BookingService/SubmitPayment"
+	BookingService_ApplyPaymentDecision_FullMethodName = "/badminton.booking.v1.BookingService/ApplyPaymentDecision"
 )
 
 // BookingServiceClient is the client API for BookingService service.
@@ -46,6 +48,15 @@ type BookingServiceClient interface {
 	// Service callers.
 	ExpireHolds(ctx context.Context, in *ExpireHoldsRequest, opts ...grpc.CallOption) (*ExpireHoldsResponse, error)
 	GetPayableBooking(ctx context.Context, in *GetBookingRequest, opts ...grpc.CallOption) (*PayableBookingResponse, error)
+	// SubmitPayment moves a live hold to PAYMENT_REVIEW after the customer sent
+	// transfer evidence; the court stays held until the decision or the start
+	// time. Repeating it for a booking already in review is a no-op.
+	SubmitPayment(ctx context.Context, in *SubmitPaymentRequest, opts ...grpc.CallOption) (*BookingResponse, error)
+	// ApplyPaymentDecision confirms (and writes booking.confirmed.v1 to the
+	// outbox in the same transaction) or fails the booking and frees the court.
+	// Repeating an applied decision returns the booking unchanged; any other
+	// state answers FAILED_PRECONDITION with reason BOOKING_NOT_PAYABLE.
+	ApplyPaymentDecision(ctx context.Context, in *ApplyPaymentDecisionRequest, opts ...grpc.CallOption) (*BookingResponse, error)
 }
 
 type bookingServiceClient struct {
@@ -126,6 +137,26 @@ func (c *bookingServiceClient) GetPayableBooking(ctx context.Context, in *GetBoo
 	return out, nil
 }
 
+func (c *bookingServiceClient) SubmitPayment(ctx context.Context, in *SubmitPaymentRequest, opts ...grpc.CallOption) (*BookingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BookingResponse)
+	err := c.cc.Invoke(ctx, BookingService_SubmitPayment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *bookingServiceClient) ApplyPaymentDecision(ctx context.Context, in *ApplyPaymentDecisionRequest, opts ...grpc.CallOption) (*BookingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BookingResponse)
+	err := c.cc.Invoke(ctx, BookingService_ApplyPaymentDecision_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BookingServiceServer is the server API for BookingService service.
 // All implementations must embed UnimplementedBookingServiceServer
 // for forward compatibility.
@@ -144,6 +175,15 @@ type BookingServiceServer interface {
 	// Service callers.
 	ExpireHolds(context.Context, *ExpireHoldsRequest) (*ExpireHoldsResponse, error)
 	GetPayableBooking(context.Context, *GetBookingRequest) (*PayableBookingResponse, error)
+	// SubmitPayment moves a live hold to PAYMENT_REVIEW after the customer sent
+	// transfer evidence; the court stays held until the decision or the start
+	// time. Repeating it for a booking already in review is a no-op.
+	SubmitPayment(context.Context, *SubmitPaymentRequest) (*BookingResponse, error)
+	// ApplyPaymentDecision confirms (and writes booking.confirmed.v1 to the
+	// outbox in the same transaction) or fails the booking and frees the court.
+	// Repeating an applied decision returns the booking unchanged; any other
+	// state answers FAILED_PRECONDITION with reason BOOKING_NOT_PAYABLE.
+	ApplyPaymentDecision(context.Context, *ApplyPaymentDecisionRequest) (*BookingResponse, error)
 	mustEmbedUnimplementedBookingServiceServer()
 }
 
@@ -174,6 +214,12 @@ func (UnimplementedBookingServiceServer) ExpireHolds(context.Context, *ExpireHol
 }
 func (UnimplementedBookingServiceServer) GetPayableBooking(context.Context, *GetBookingRequest) (*PayableBookingResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetPayableBooking not implemented")
+}
+func (UnimplementedBookingServiceServer) SubmitPayment(context.Context, *SubmitPaymentRequest) (*BookingResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SubmitPayment not implemented")
+}
+func (UnimplementedBookingServiceServer) ApplyPaymentDecision(context.Context, *ApplyPaymentDecisionRequest) (*BookingResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ApplyPaymentDecision not implemented")
 }
 func (UnimplementedBookingServiceServer) mustEmbedUnimplementedBookingServiceServer() {}
 func (UnimplementedBookingServiceServer) testEmbeddedByValue()                        {}
@@ -322,6 +368,42 @@ func _BookingService_GetPayableBooking_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BookingService_SubmitPayment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitPaymentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BookingServiceServer).SubmitPayment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BookingService_SubmitPayment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BookingServiceServer).SubmitPayment(ctx, req.(*SubmitPaymentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BookingService_ApplyPaymentDecision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApplyPaymentDecisionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BookingServiceServer).ApplyPaymentDecision(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BookingService_ApplyPaymentDecision_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BookingServiceServer).ApplyPaymentDecision(ctx, req.(*ApplyPaymentDecisionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BookingService_ServiceDesc is the grpc.ServiceDesc for BookingService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -356,6 +438,14 @@ var BookingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPayableBooking",
 			Handler:    _BookingService_GetPayableBooking_Handler,
+		},
+		{
+			MethodName: "SubmitPayment",
+			Handler:    _BookingService_SubmitPayment_Handler,
+		},
+		{
+			MethodName: "ApplyPaymentDecision",
+			Handler:    _BookingService_ApplyPaymentDecision_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

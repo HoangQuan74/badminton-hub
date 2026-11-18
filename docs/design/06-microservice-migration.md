@@ -176,9 +176,13 @@ notification.requested.v1
 ```
 
 The event envelope remains the one documented in `docs/05-api-and-events.md`.
-Booking and its outbox row commit in one transaction. Payment publishes
-`payment.succeeded.v1`; Booking consumes it and performs an idempotent state
-transition. Payment never updates the Booking database directly.
+Booking and its outbox row commit in one transaction. Payment never updates the
+Booking database directly. For MVP manual bank transfers, Payment reports
+evidence and venue decisions to Booking through idempotent gRPC commands
+(`SubmitPayment`, `ApplyPaymentDecision`); a decision Booking has not
+acknowledged stays pending in Payment and Cron re-sends it. The
+`payment.succeeded.v1` / `payment.failed.v1` events are reserved for online
+providers (see `docs/tasks/manual-payment.md`).
 
 ## Data and Migration Strategy
 

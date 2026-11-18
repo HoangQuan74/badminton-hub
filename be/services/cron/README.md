@@ -9,3 +9,8 @@ business state.
   `FOR UPDATE SKIP LOCKED`, so overlapping Cron replicas are harmless.
 - Cron signs a service context with `CRON_BOOKING_CONTEXT_SECRET`, which must
   equal Booking's `BOOKING_CRON_CONTEXT_SECRET`.
+- `sync_payment_decisions` (enabled when `CRON_PAYMENT_GRPC_TARGET` and
+  `CRON_PAYMENT_CONTEXT_SECRET` are set) calls `Payment.SyncBookingDecisions`
+  every `CRON_PAYMENT_SYNC_INTERVAL` (default 30s). It re-sends venue payment
+  decisions that Booking has not acknowledged; Booking repeats steps safely.
+  The secret must equal Payment's `PAYMENT_CRON_CONTEXT_SECRET`.

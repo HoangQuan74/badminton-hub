@@ -29,7 +29,7 @@ for seed in identity/internal/storage/postgres/schema/seed/dev.sql identity/inte
   psql "$db_url" -q -v ON_ERROR_STOP=1 -f "$repo_root/be/services/$seed" >/dev/null
 done
 
-for module in services/identity:identity services/catalog:catalog services/booking:booking services/cron:cron gateways/user:user-gateway gateways/admin:admin-gateway; do
+for module in services/identity:identity services/catalog:catalog services/booking:booking services/cron:cron services/payment:payment gateways/user:user-gateway gateways/admin:admin-gateway; do
   (cd "$repo_root/be/${module%%:*}" && go build -o "$run_dir/${module##*:}" "./cmd/${module##*:}")
 done
 
@@ -38,6 +38,9 @@ gateway_catalog=e2e-gateway-catalog-context-secret-32-chars
 gateway_booking=e2e-gateway-booking-context-secret-32-chars
 booking_catalog=e2e-booking-catalog-context-secret-32-chars
 cron_booking=e2e-cron-booking-context-secret-32-chars-x
+gateway_payment=e2e-gateway-payment-context-secret-32-chars
+payment_booking=e2e-payment-booking-context-secret-32-chars
+cron_payment=e2e-cron-payment-context-secret-32-chars-xx
 
 start() { local name="$1"; shift; env "$@" "$run_dir/$name" >"$run_dir/$name.log" 2>&1 & pids+=($!); }
 grpc_address() {
@@ -54,19 +57,25 @@ start catalog CATALOG_GRPC_ADDR=127.0.0.1:0 CATALOG_DATABASE_URL="$db_url" CATAL
 identity_target="$(grpc_address identity)"
 catalog_target="$(grpc_address catalog)"
 start booking BOOKING_GRPC_ADDR=127.0.0.1:0 BOOKING_DATABASE_URL="$db_url" BOOKING_GATEWAY_CONTEXT_SECRET="$gateway_booking" \
-  BOOKING_CATALOG_CONTEXT_SECRET="$booking_catalog" BOOKING_CATALOG_GRPC_TARGET="$catalog_target" BOOKING_CRON_CONTEXT_SECRET="$cron_booking"
+  BOOKING_CATALOG_CONTEXT_SECRET="$booking_catalog" BOOKING_CATALOG_GRPC_TARGET="$catalog_target" BOOKING_CRON_CONTEXT_SECRET="$cron_booking" \
+  BOOKING_PAYMENT_CONTEXT_SECRET="$payment_booking"
 booking_target="$(grpc_address booking)"
+start payment PAYMENT_GRPC_ADDR=127.0.0.1:0 PAYMENT_DATABASE_URL="$db_url" PAYMENT_GATEWAY_CONTEXT_SECRET="$gateway_payment" \
+  PAYMENT_BOOKING_CONTEXT_SECRET="$payment_booking" PAYMENT_BOOKING_GRPC_TARGET="$booking_target" PAYMENT_CRON_CONTEXT_SECRET="$cron_payment"
+payment_target="$(grpc_address payment)"
 start user-gateway USER_GATEWAY_HTTP_ADDR="127.0.0.1:$GATEWAY_PORT" USER_GATEWAY_JWT_SECRET="$jwt" \
   USER_GATEWAY_CATALOG_CONTEXT_SECRET="$gateway_catalog" USER_GATEWAY_BOOKING_CONTEXT_SECRET="$gateway_booking" \
+  USER_GATEWAY_PAYMENT_CONTEXT_SECRET="$gateway_payment" USER_GATEWAY_PAYMENT_GRPC_TARGET="$payment_target" \
   USER_GATEWAY_IDENTITY_GRPC_TARGET="$identity_target" USER_GATEWAY_CATALOG_GRPC_TARGET="$catalog_target" USER_GATEWAY_BOOKING_GRPC_TARGET="$booking_target"
 start admin-gateway ADMIN_GATEWAY_HTTP_ADDR="127.0.0.1:$ADMIN_GATEWAY_PORT" ADMIN_GATEWAY_IDENTITY_GRPC_TARGET="$identity_target"
 gateway="http://127.0.0.1:$GATEWAY_PORT"
 admin_gateway="http://127.0.0.1:$ADMIN_GATEWAY_PORT"
 for _ in {1..100}; do curl -fs "$gateway/ready" >/dev/null && curl -fs "$admin_gateway/ready" >/dev/null && break; sleep 0.1; done
 
-# start_cron runs the hold-expiry job against this Booking instance.
+# start_cron runs the hold-expiry and payment-sync jobs against these instances.
 start_cron() {
-  start cron CRON_BOOKING_GRPC_TARGET="$booking_target" CRON_BOOKING_CONTEXT_SECRET="$cron_booking" CRON_HOLD_EXPIRY_INTERVAL="${1:-1s}"
+  start cron CRON_BOOKING_GRPC_TARGET="$booking_target" CRON_BOOKING_CONTEXT_SECRET="$cron_booking" CRON_HOLD_EXPIRY_INTERVAL="${1:-1s}" \
+    CRON_PAYMENT_GRPC_TARGET="$payment_target" CRON_PAYMENT_CONTEXT_SECRET="$cron_payment" CRON_PAYMENT_SYNC_INTERVAL="${1:-1s}"
 }
 
 sync_projection() {

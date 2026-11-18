@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -10,14 +11,18 @@ import (
 	"github.com/kainguyen/badminton-hub/be/platform/grpc/authcontext"
 	grpcClient "github.com/kainguyen/badminton-hub/be/platform/grpc/client"
 	grpcServer "github.com/kainguyen/badminton-hub/be/platform/grpc/server"
+	platformKafka "github.com/kainguyen/badminton-hub/be/platform/kafka"
 	"github.com/kainguyen/badminton-hub/be/platform/logger"
 	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
 	bookingConfig "github.com/kainguyen/badminton-hub/be/services/booking/config"
 	catalogClient "github.com/kainguyen/badminton-hub/be/services/booking/internal/client/catalog"
 	blockDomain "github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/block"
 	bookingDomain "github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/booking"
+	"github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/outbox"
+	kafkaMessaging "github.com/kainguyen/badminton-hub/be/services/booking/internal/messaging/kafka"
 	blockPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/block"
 	bookingPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/booking"
+	outboxPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/outbox"
 	blockGRPC "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/block"
 	bookingGRPC "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/booking"
 	grpcHelper "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/helper"
@@ -54,8 +59,16 @@ func NewServer(ctx context.Context, cfg bookingConfig.Config) (*Server, error) {
 }
 
 func (s *Server) Run(ctx context.Context) error {
+	// Release storage after the transport and the outbox relay have stopped.
 	defer s.pool.Close()
 	defer func() { _ = s.catalog.Close() }()
+	relayCtx, stopRelay := context.WithCancel(ctx)
+	var relays sync.WaitGroup
+	defer func() {
+		stopRelay()
+		relays.Wait()
+	}()
+	s.startOutboxRelay(relayCtx, &relays)
 
 	catalogCodec, err := authcontext.NewCodec(s.config.CatalogContextSecret, platformService.Booking, platformService.Catalog)
 	if err != nil {
@@ -91,4 +104,19 @@ func (s *Server) Run(ctx context.Context) error {
 		grpcServer.Options{UnaryInterceptors: []grpc.UnaryServerInterceptor{authcontext.UnaryServerInterceptor(codecs...)}},
 		s.logger,
 	)
+}
+
+func (s *Server) startOutboxRelay(ctx context.Context, group *sync.WaitGroup) {
+	if len(s.config.KafkaBrokers) == 0 {
+		s.logger.Warn("BOOKING_KAFKA_BROKERS is empty; outbox events stay pending")
+		return
+	}
+	publisher := kafkaMessaging.NewPublisher(platformKafka.Config{Brokers: s.config.KafkaBrokers, ClientID: s.config.KafkaClientID})
+	relay := outbox.NewRelay(outboxPostgres.NewRepository(s.pool), publisher, s.config.OutboxBatchSize, s.config.OutboxPollInterval, s.logger)
+	group.Add(1)
+	go func() {
+		defer group.Done()
+		defer func() { _ = publisher.Close() }()
+		relay.Run(ctx)
+	}()
 }

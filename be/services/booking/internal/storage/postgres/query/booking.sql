@@ -31,21 +31,43 @@ ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(row_limit);
 
 -- name: ExpireOverdueHoldsForCourt :many
--- Lazy expiry under the court lock so a stale hold never blocks a new one.
-UPDATE booking.bookings SET status = 'EXPIRED', hold_expires_at = NULL, updated_at = NOW()
-WHERE court_id = sqlc.arg(court_id) AND status = 'PENDING_PAYMENT' AND hold_expires_at <= NOW()
-RETURNING id;
+-- Lazy expiry under the court lock so a stale hold (or a review nobody
+-- decided before the start time) never blocks a new one.
+UPDATE booking.bookings AS b SET status = 'EXPIRED', hold_expires_at = NULL, updated_at = NOW()
+FROM (
+    SELECT pending.id, pending.status FROM booking.bookings AS pending
+    WHERE pending.court_id = sqlc.arg(court_id) AND pending.status IN ('PENDING_PAYMENT', 'PAYMENT_REVIEW') AND pending.hold_expires_at <= NOW()
+    FOR UPDATE
+) AS previous
+WHERE b.id = previous.id
+RETURNING b.id, previous.status AS from_status;
 
--- name: LockOverdueHolds :many
-SELECT id FROM booking.bookings
-WHERE status = 'PENDING_PAYMENT' AND hold_expires_at <= NOW()
-ORDER BY hold_expires_at
-LIMIT sqlc.arg(row_limit)
-FOR UPDATE SKIP LOCKED;
+-- name: ExpireOverdueHolds :many
+-- Cron batch; SKIP LOCKED lets lazy expiry and other runners proceed.
+UPDATE booking.bookings AS b SET status = 'EXPIRED', hold_expires_at = NULL, updated_at = NOW()
+FROM (
+    SELECT pending.id, pending.status FROM booking.bookings AS pending
+    WHERE pending.status IN ('PENDING_PAYMENT', 'PAYMENT_REVIEW') AND pending.hold_expires_at <= NOW()
+    ORDER BY pending.hold_expires_at
+    LIMIT sqlc.arg(row_limit)
+    FOR UPDATE SKIP LOCKED
+) AS previous
+WHERE b.id = previous.id
+RETURNING b.id, previous.status AS from_status;
 
--- name: ExpireHolds :exec
-UPDATE booking.bookings SET status = 'EXPIRED', hold_expires_at = NULL, updated_at = NOW()
-WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND status = 'PENDING_PAYMENT';
+-- name: LockBooking :one
+SELECT id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date, start_minute, end_minute,
+       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at
+FROM booking.bookings WHERE id = $1
+FOR UPDATE;
+
+-- name: UpdateBookingStatus :exec
+UPDATE booking.bookings SET status = sqlc.arg(status), hold_expires_at = sqlc.narg(hold_expires_at), updated_at = NOW()
+WHERE id = sqlc.arg(id);
+
+-- name: InsertBookingOutboxEvent :exec
+INSERT INTO booking.outbox_events (id, event_type, topic, message_key, aggregate_id, organization_id, payload, occurred_at)
+VALUES (sqlc.arg(id), sqlc.arg(event_type), sqlc.arg(topic), sqlc.arg(message_key), sqlc.arg(aggregate_id), sqlc.narg(organization_id), sqlc.arg(payload), sqlc.arg(occurred_at));
 
 -- name: DeactivateOccupancies :exec
 UPDATE booking.court_occupancies SET active = FALSE WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND active;
@@ -60,4 +82,4 @@ FROM booking.court_occupancies AS o
 LEFT JOIN booking.bookings AS b ON b.id = o.id
 WHERE o.venue_id = ANY(sqlc.arg(venue_ids)::uuid[]) AND o.active
   AND o.period && tstzrange(sqlc.arg(from_at)::timestamptz, sqlc.arg(to_at)::timestamptz, '[)')
-  AND NOT (b.status IS NOT NULL AND b.status = 'PENDING_PAYMENT' AND b.hold_expires_at <= NOW());
+  AND NOT (b.status IS NOT NULL AND b.status IN ('PENDING_PAYMENT', 'PAYMENT_REVIEW') AND b.hold_expires_at <= NOW());

@@ -15,10 +15,11 @@ Trạng thái (theo source code ngày 2026-11-18):
 ## Flow tổng quát
 
 ```text
-Khách: tìm sân ─► xem slot trống + giá ─► giữ chỗ 5 phút (PENDING_PAYMENT)
-      ─► thanh toán mock ─► callback ─► CONFIRMED ─► check-in (CHECKED_IN) ─► COMPLETED
-                         └► thất bại ─► PAYMENT_FAILED
-      └► hết 5 phút chưa trả ─► EXPIRED (Cron trả slot)
+Khách: tìm sân ─► xem slot trống + giá ─► giữ chỗ 15 phút (PENDING_PAYMENT)
+      ─► chuyển khoản vào tài khoản của sân ─► gửi ảnh bằng chứng (PAYMENT_REVIEW, giữ sân tới giờ chơi)
+      ─► owner/staff duyệt ─► CONFIRMED ─► check-in (CHECKED_IN) ─► COMPLETED
+                          └► từ chối ─► PAYMENT_FAILED (trả slot)
+      └► hết 15 phút chưa gửi bằng chứng, hoặc tới giờ chơi chưa ai duyệt ─► EXPIRED (trả slot)
       CONFIRMED ─► huỷ theo chính sách ─► CANCELLED + ghi hoàn tiền
 Staff: lịch ngày ─► tạo booking walk-in (cùng luật chống trùng) ─► check-in
 ```
@@ -32,7 +33,7 @@ Staff: lịch ngày ─► tạo booking walk-in (cùng luật chống trùng) �
 | 1.3 | Authorization snapshot trong JWT, Gateway xác thực, Catalog tự kiểm quyền | ✅ |
 | 1.4 | Owner đăng ký tổ chức, admin duyệt | ✅ |
 | 1.5 | Owner gán staff cho tổ chức hoặc venue | ✅ |
-| 1.6 | Booking (và Payment, nếu tách service) kiểm quyền từ snapshot giống Catalog | ✅ Booking (khách, staff) và Cron/Payment dùng context ký riêng; Payment áp dụng khi làm mục 5 |
+| 1.6 | Booking (và Payment, nếu tách service) kiểm quyền từ snapshot giống Catalog | ✅ Booking và Payment kiểm quyền khách/owner/staff từ snapshot; Cron/Payment gọi nhau bằng context ký riêng |
 
 ## 2. Thiết lập venue (Owner)
 
@@ -56,28 +57,33 @@ Staff: lịch ngày ─► tạo booking walk-in (cùng luật chống trùng) �
 | 3.3 | Tìm theo vị trí, ngày, giờ, giá | ✅ theo chữ + ngày giờ + giá (không có toạ độ) |
 | 3.4 | **API slot trống**: theo venue, ngày, giờ bắt đầu/kết thúc; trả về sân trống + giá do server tính. Trừ giờ đóng cửa, slot trong quá khứ, khoá sân, booking đang hoạt động | ✅ |
 
-## 4. Đặt sân: giữ chỗ và booking (service Booking, chưa có code)
+## 4. Đặt sân: giữ chỗ và booking (service Booking)
 
 | # | Chức năng | Trạng thái |
 |---|-----------|-----------|
 | 4.1 | Schema và migration `booking`; config `BOOKING_*`; gRPC contract `booking/v1`; route ở User Gateway | ✅ service Booking + contract `booking/v1` + route Gateway |
-| 4.2 | **Tạo hold** 5 phút → `PENDING_PAYMENT`; bắt buộc `Idempotency-Key`; lưu snapshot giá | ✅ |
+| 4.2 | **Tạo hold** 15 phút (`BOOKING_HOLD_TTL`) → `PENDING_PAYMENT`; bắt buộc `Idempotency-Key`; lưu snapshot giá | ✅ |
 | 4.3 | **Chống trùng ở PostgreSQL**: exclusion constraint trên khoảng `[start, end)` của các booking đang hoạt động và khoá sân. Trùng thì trả `BOOKING_SLOT_UNAVAILABLE` | ✅ chung `court_occupancies` với khoá sân; trả `BOOKING_SLOT_UNAVAILABLE` |
 | 4.4 | Kiểm tra trước khi giữ: slot nằm trong giờ mở cửa, không ở quá khứ, khớp bước slot của venue | ✅ (Catalog `QuotePrice` kiểm giờ mở cửa/bước slot; Booking chặn quá khứ) |
 | 4.5 | State machine phía server, mỗi lần chuyển trạng thái ghi actor, thời gian, trạng thái trước/sau, lý do | ✅ state machine + `booking_transitions` |
 | 4.6 | Khách xem chi tiết và lịch sử booking của mình | ✅ |
 | 4.7 | **Hold hết hạn**: Cron chuyển `EXPIRED` dựa trên dữ liệu DB (không chỉ dựa TTL Redis), có distributed lock, job idempotent | ✅ service Cron + hết hạn lười dưới khoá sân |
 
-## 5. Thanh toán (mock)
+## 5. Thanh toán (chuyển khoản thủ công trước, cổng online sau)
+
+Đã chốt 2026-11-18: MVP làm chuyển khoản thủ công trước. Khách chuyển thẳng vào
+tài khoản của sân; owner/staff của tenant đối chiếu sao kê và duyệt. Chi tiết:
+`docs/tasks/manual-payment.md`.
 
 | # | Chức năng | Trạng thái |
 |---|-----------|-----------|
-| 5.1 | Tạo payment intent mock cho booking `PENDING_PAYMENT`; hold đã hết hạn thì không trả được | ⬜ |
-| 5.2 | Màn hình giả lập: thành công / thất bại / timeout | ⬜ |
-| 5.3 | **Callback có chữ ký**: xác minh chữ ký, xử lý idempotent (callback lặp chỉ xác nhận một lần) | ⬜ |
-| 5.4 | Thành công: `CONFIRMED`, cập nhật booking và ghi outbox event trong cùng một transaction | ⬜ |
-| 5.5 | Thất bại: `PAYMENT_FAILED` và trả slot | ⬜ |
-| 5.6 | Tính hoa hồng nền tảng và phần venue được nhận, lưu trên booking/payment | ⬜ |
+| 5.1 | Tài khoản nhận tiền theo venue: ngân hàng, số tài khoản, tên người nhận, ảnh QR. Chỉ owner sửa (quyền cho staff làm sau); lưu mọi phiên bản | ✅ |
+| 5.2 | Khách bắt đầu thanh toán cho booking `PENDING_PAYMENT` còn hạn: thấy tài khoản (bản chụp lúc bắt đầu), số tiền, nội dung chuyển khoản, QR; hold 15 phút | ✅ |
+| 5.3 | Khách gửi ảnh bằng chứng → `PAYMENT_REVIEW`, giữ sân tới khi duyệt hoặc tới giờ chơi; hold đã hết hạn thì không gửi được | ✅ |
+| 5.4 | Owner/staff duyệt → `CONFIRMED` + outbox `booking.confirmed.v1` trong cùng transaction; duyệt lặp chỉ xác nhận một lần; Booking tạm lỗi thì Cron gửi lại | ✅ |
+| 5.5 | Từ chối (bắt buộc ghi lý do) → `PAYMENT_FAILED` và trả slot | ✅ |
+| 5.6 | Tính hoa hồng nền tảng và phần venue được nhận | ⬜ Để sau: tiền chuyển thẳng cho sân, hoa hồng sẽ thu khi làm payout (9.3) |
+| 5.7 | Cổng thanh toán online/mock: màn hình giả lập, callback có chữ ký, idempotent | ⬜ Sau chuyển khoản thủ công |
 
 ## 6. Huỷ sân và hoàn tiền
 
@@ -103,7 +109,7 @@ Staff: lịch ngày ─► tạo booking walk-in (cùng luật chống trùng) �
 
 | # | Chức năng | Trạng thái |
 |---|-----------|-----------|
-| 8.1 | Outbox → Kafka publisher; consumer idempotent | 🟡 Identity outbox/relay + Catalog consumer đã có; Booking outbox chưa |
+| 8.1 | Outbox → Kafka publisher; consumer idempotent | 🟡 Identity outbox/relay + Catalog consumer; Booking outbox/relay (`booking.confirmed.v1`); chưa có consumer cho booking.events |
 | 8.2 | Báo khách và venue khi booking được xác nhận, huỷ hoặc hết hạn (MVP có thể chỉ ghi log hoặc thông báo trong app) | ⬜ |
 | 8.3 | Xem được event lỗi và retry thủ công | ⬜ |
 | 8.4 | Realtime lịch trống qua Socket (cắt được nếu thiếu thời gian) | ⬜ |
@@ -119,9 +125,9 @@ Staff: lịch ngày ─► tạo booking walk-in (cùng luật chống trùng) �
 ## 10. Màn hình FE tối thiểu
 
 - **User portal:** tìm venue, chi tiết venue, chọn ngày/giờ và slot trống, checkout
-  (đồng hồ đếm ngược 5 phút, trang thanh toán mock), kết quả thanh toán, lịch sử
+  (đồng hồ đếm ngược 15 phút, trang chuyển khoản + gửi bằng chứng), kết quả thanh toán, lịch sử
   booking, huỷ booking (hiển thị số tiền được hoàn trước khi xác nhận).
-- **Tenant portal:** giờ mở cửa, bảng giá, khoá sân; lịch ngày; tạo walk-in; check-in; huỷ.
+- **Tenant portal:** giờ mở cửa, bảng giá, khoá sân, tài khoản nhận tiền, duyệt chuyển khoản; lịch ngày; tạo walk-in; check-in; huỷ.
 - **Admin portal:** duyệt venue; danh sách booking và payment.
 
 ## Không được cắt (theo delivery plan)
@@ -135,7 +141,7 @@ integration test cho các luồng quan trọng, CI, observability cơ bản.
 2. 3.4: API slot trống.
 3. 4.1–4.5: service Booking, hold, chống trùng, state machine. Kèm test hai request
    đồng thời cùng sân, cùng giờ chỉ một request thành công.
-4. 5.1–5.5 và 4.7: thanh toán mock, callback idempotent, Cron cho hold hết hạn.
+4. 5.1–5.5 và 4.7: chuyển khoản thủ công + duyệt bằng chứng (xong), Cron cho hold hết hạn; cổng online (5.7) sau.
 5. 6.x: huỷ và hoàn tiền.
 6. 7.x: lịch ngày, walk-in, check-in.
 7. 8.1–8.2: outbox, Kafka, thông báo.
@@ -144,7 +150,7 @@ integration test cho các luồng quan trọng, CI, observability cơ bản.
 ## Tiêu chí hoàn thành MVP (README)
 
 1. Hai khách đặt cùng sân, cùng giờ: chỉ một người thành công.
-2. Callback thanh toán gửi lặp chỉ xác nhận booking một lần.
+2. Duyệt thanh toán (hoặc callback sau này) gửi lặp chỉ xác nhận booking một lần.
 3. Hold chưa thanh toán tự hết hạn và trả sân.
 4. Booking online và walk-in dùng chung lịch trống, không thể trùng nhau.
 
@@ -153,5 +159,6 @@ integration test cho các luồng quan trọng, CI, observability cơ bản.
 - ~~Giá và giờ mở cửa thuộc service nào?~~ Đã chốt: Catalog sở hữu giờ mở cửa và giá,
   Booking sở hữu khoá sân (theo `docs/design/06-microservice-migration.md`).
 - ~~Payment là module bên trong Booking hay service riêng?~~ Đã chốt: **service riêng**
-  (khung đã dựng; logic làm ở mục 5).
+  (chuyển khoản thủ công đã làm ở mục 5).
+- ~~Ai duyệt chuyển khoản?~~ Đã chốt: owner/staff của tenant (người thấy sao kê), không phải admin nền tảng.
 - Khi nào chuyển `CHECKED_IN` → `COMPLETED`: Cron tự chuyển lúc hết giờ hay staff bấm tay?

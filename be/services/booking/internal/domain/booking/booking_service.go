@@ -332,3 +332,101 @@ func decodeCursor(value string) (*Cursor, error) {
 	}
 	return &Cursor{CreatedAt: time.Unix(0, nanos).UTC(), ID: parts[1]}, nil
 }
+
+// SubmitPayment moves a live hold to PAYMENT_REVIEW once the customer sent
+// transfer evidence. The court stays held until the venue decides or the
+// booking starts. Repeating it while in review changes nothing.
+func (s *Service) SubmitPayment(ctx context.Context, bookingID, customerID, paymentID string) (model.Booking, error) {
+	customerID, paymentID = strings.TrimSpace(customerID), strings.TrimSpace(paymentID)
+	if customerID == "" || paymentID == "" {
+		return model.Booking{}, bookingException.ErrInvalidInput
+	}
+	return s.repository.TransitionBooking(ctx, strings.TrimSpace(bookingID), func(current model.Booking) (*StatusChange, error) {
+		if current.CustomerID != customerID {
+			return nil, bookingException.ErrNotFound
+		}
+		now := s.now()
+		switch {
+		case current.Status == constant.BookingStatusPaymentReview:
+			return nil, nil
+		case current.Status != constant.BookingStatusPendingPayment, current.HoldExpiresAt == nil,
+			!current.HoldExpiresAt.After(now), !current.StartsAt.After(now):
+			return nil, bookingException.ErrBookingNotPayable
+		}
+		deadline := current.StartsAt
+		return &StatusChange{
+			To: constant.BookingStatusPaymentReview, HoldExpiresAt: &deadline, ActorType: constant.ActorTypeCustomer,
+			ActorID: customerID, Reason: constant.TransitionReasonPaymentSubmitted + ":" + paymentID,
+		}, nil
+	})
+}
+
+// PaymentDecision is the venue's verdict on transfer evidence.
+type PaymentDecision struct {
+	BookingID string
+	PaymentID string
+	Approved  bool
+	ActorID   string
+	Note      string
+}
+
+// ApplyPaymentDecision confirms a booking in review (with booking.confirmed.v1
+// in the outbox) or fails it and frees the court. An already applied decision
+// is returned unchanged so Payment can retry safely.
+func (s *Service) ApplyPaymentDecision(ctx context.Context, input PaymentDecision) (model.Booking, error) {
+	input.PaymentID, input.ActorID = strings.TrimSpace(input.PaymentID), strings.TrimSpace(input.ActorID)
+	input.Note = strings.TrimSpace(input.Note)
+	if input.PaymentID == "" || input.ActorID == "" || len([]rune(input.Note)) > constant.PaymentNoteMaxLength {
+		return model.Booking{}, bookingException.ErrInvalidInput
+	}
+	target, reason := constant.BookingStatusConfirmed, constant.TransitionReasonPaymentApproved
+	if !input.Approved {
+		target, reason = constant.BookingStatusPaymentFailed, constant.TransitionReasonPaymentRejected
+	}
+	return s.repository.TransitionBooking(ctx, strings.TrimSpace(input.BookingID), func(current model.Booking) (*StatusChange, error) {
+		if current.Status == target {
+			return nil, nil
+		}
+		now := s.now()
+		if current.Status != constant.BookingStatusPaymentReview || current.HoldExpiresAt == nil || !current.HoldExpiresAt.After(now) {
+			return nil, bookingException.ErrBookingNotPayable
+		}
+		change := &StatusChange{
+			To: target, ActorType: constant.ActorTypeStaff, ActorID: input.ActorID,
+			Reason: reason + ":" + input.PaymentID, ReleaseCourt: !input.Approved,
+		}
+		if input.Note != "" {
+			change.Reason += " " + input.Note
+		}
+		if input.Approved {
+			event, err := s.confirmedEvent(current, input.PaymentID, now)
+			if err != nil {
+				return nil, err
+			}
+			change.Event = &event
+		}
+		return change, nil
+	})
+}
+
+func (s *Service) confirmedEvent(current model.Booking, paymentID string, now time.Time) (model.OutboxEvent, error) {
+	eventID := s.newID()
+	occurred := now.UTC()
+	envelope := map[string]any{
+		"event_id": eventID, "event_type": constant.EventBookingConfirmed, "occurred_at": occurred.Format(time.RFC3339Nano),
+		"organization_id": current.OrganizationID, "aggregate_id": current.ID, "correlation_id": paymentID,
+		"payload": map[string]any{
+			"booking_id": current.ID, "organization_id": current.OrganizationID, "venue_id": current.VenueID,
+			"court_id": current.CourtID, "customer_id": current.CustomerID, "starts_at": current.StartsAt.UTC().Format(time.RFC3339),
+			"ends_at": current.EndsAt.UTC().Format(time.RFC3339), "total_amount_vnd": current.TotalAmountVND, "payment_id": paymentID,
+		},
+	}
+	payload, err := json.Marshal(envelope)
+	if err != nil {
+		return model.OutboxEvent{}, err
+	}
+	return model.OutboxEvent{
+		ID: eventID, EventType: constant.EventBookingConfirmed, Topic: constant.TopicBookingEvents, Key: current.ID,
+		AggregateID: current.ID, OrganizationID: current.OrganizationID, Payload: payload, OccurredAt: occurred,
+	}, nil
+}

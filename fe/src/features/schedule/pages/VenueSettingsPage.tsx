@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Building2, CalendarDays, LayoutDashboard } from 'lucide-react'
+import { ArrowLeft, Building2, CalendarDays, Landmark, LayoutDashboard } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { BuiltinRole } from '@/constants/domain'
 import { authApi } from '@/features/auth/auth.api'
@@ -9,6 +9,8 @@ import { catalogApi } from '@/features/catalog/catalog.api'
 import { PortalShell } from '@/features/portals/components/PortalShell'
 import type { TranslationKey } from '@/lib/i18n'
 import { useI18n } from '@/lib/use-i18n'
+import { PaymentAccountEditor } from '@/features/payment/components/PaymentAccountEditor'
+import { PaymentReviewBoard } from '@/features/payment/components/PaymentReviewBoard'
 import { CourtBlockBoard } from '../components/CourtBlockBoard'
 import { PricingRulesEditor } from '../components/PricingRulesEditor'
 import { ScheduleError } from '../components/ScheduleError'
@@ -17,10 +19,11 @@ import { WeeklyHoursEditor } from '../components/WeeklyHoursEditor'
 import { pricingApi, scheduleApi } from '../schedule.api'
 import { venueToday } from '../schedule.utils'
 
-const tabs = ['hours', 'exceptions', 'pricing', 'blocks'] as const
+const tabs = ['hours', 'exceptions', 'pricing', 'blocks', 'payments', 'account'] as const
 type Tab = typeof tabs[number]
 const tabKeys: Record<Tab, TranslationKey> = {
-  hours: 'schedule.tab.hours', exceptions: 'schedule.tab.exceptions', pricing: 'schedule.tab.pricing', blocks: 'schedule.tab.blocks'
+  hours: 'schedule.tab.hours', exceptions: 'schedule.tab.exceptions', pricing: 'schedule.tab.pricing', blocks: 'schedule.tab.blocks',
+  payments: 'schedule.tab.payments', account: 'schedule.tab.account'
 }
 
 export function VenueSettingsPage() {
@@ -58,7 +61,8 @@ export function VenueSettingsPage() {
       navigation={[
         { label: t('portal.overview'), href: '/', icon: LayoutDashboard },
         { label: t('portal.venuesAndCourts'), href: '/#venues', icon: Building2 },
-        { label: t('portal.schedule'), href: `/venues/${venueId}/settings?tab=blocks`, icon: CalendarDays }
+        { label: t('portal.schedule'), href: `/venues/${venueId}/settings?tab=blocks`, icon: CalendarDays },
+        { label: t('schedule.tab.payments'), href: `/venues/${venueId}/settings?tab=payments`, icon: Landmark }
       ]}
       userName={user.full_name}
       onLogout={() => logout.mutate()}
@@ -107,6 +111,9 @@ export function VenueSettingsPage() {
             {courts.isError && <ScheduleError error={courts.error} onRetry={() => void courts.refetch()} />}
             {courts.data && <CourtBlockBoard venueId={venueId} timezone={timezone} courts={activeCourts} date={date} onDateChange={setDate} />}
           </>}
+
+          {tab === 'payments' && <PaymentReviewBoard venueId={venueId} courts={courts.data ?? []} />}
+          {tab === 'account' && <PaymentAccountEditor venueId={venueId} canEdit={isOwner} />}
         </div>
       </section>}
     </PortalShell>

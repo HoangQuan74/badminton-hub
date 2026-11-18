@@ -13,9 +13,10 @@ type Config struct {
 	CatalogContextSecret string `env:"USER_GATEWAY_CATALOG_CONTEXT_SECRET,required"`
 	IdentityGRPCTarget   string `env:"USER_GATEWAY_IDENTITY_GRPC_TARGET" envDefault:"127.0.0.1:9091"`
 	CatalogGRPCTarget    string `env:"USER_GATEWAY_CATALOG_GRPC_TARGET" envDefault:"127.0.0.1:9094"`
-	// Optional: without it court-block routes answer 503 DEPENDENCY_UNAVAILABLE.
-	BookingContextSecret string        `env:"USER_GATEWAY_BOOKING_CONTEXT_SECRET"`
-	BookingGRPCTarget    string        `env:"USER_GATEWAY_BOOKING_GRPC_TARGET" envDefault:"127.0.0.1:9095"`
+	BookingContextSecret string `env:"USER_GATEWAY_BOOKING_CONTEXT_SECRET"`
+	BookingGRPCTarget    string `env:"USER_GATEWAY_BOOKING_GRPC_TARGET" envDefault:"127.0.0.1:9095"`
+	PaymentContextSecret string        `env:"USER_GATEWAY_PAYMENT_CONTEXT_SECRET"`
+	PaymentGRPCTarget    string        `env:"USER_GATEWAY_PAYMENT_GRPC_TARGET" envDefault:"127.0.0.1:9096"`
 	Address              string        `env:"USER_GATEWAY_HTTP_ADDR" envDefault:":8081"`
 	CORSAllowedOrigins   string        `env:"USER_GATEWAY_CORS_ALLOWED_ORIGINS" envDefault:"http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:3000,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175"`
 	ShutdownTimeout      time.Duration `env:"USER_GATEWAY_SHUTDOWN_TIMEOUT" envDefault:"10s"`
@@ -35,6 +36,9 @@ func Load() (Config, error) {
 	}
 	if cfg.BookingContextSecret != "" && len(cfg.BookingContextSecret) < 32 {
 		return Config{}, fmt.Errorf("USER_GATEWAY_BOOKING_CONTEXT_SECRET: %w", signedToken.ErrSecretTooShort)
+	}
+	if cfg.PaymentContextSecret != "" && len(cfg.PaymentContextSecret) < 32 {
+		return Config{}, fmt.Errorf("USER_GATEWAY_PAYMENT_CONTEXT_SECRET: %w", signedToken.ErrSecretTooShort)
 	}
 	return cfg, nil
 }

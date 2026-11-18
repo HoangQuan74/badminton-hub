@@ -31,4 +31,7 @@ var (
 	ErrOutsideOperatingHours  = errors.New("requested time is outside operating hours")
 	ErrInvalidSlotAlignment   = errors.New("requested time does not match the court slot interval")
 	ErrServiceCallerForbidden = errors.New("service caller is not allowed")
+	// ErrBookingNotPayable: the booking cannot take this payment step (hold
+	// expired, already decided otherwise, or not in the expected state).
+	ErrBookingNotPayable = errors.New("booking is not payable")
 )

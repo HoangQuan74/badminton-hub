@@ -57,6 +57,7 @@ type bookingRepositoryStub struct {
 	occupancies []model.Occupancy
 	listAfter   *bookingDomain.Cursor
 	listItems   []model.Booking
+	change      *bookingDomain.StatusChange
 }
 
 func (r *bookingRepositoryStub) CreateHold(_ context.Context, params bookingDomain.CreateHoldParams) (model.Booking, bool, error) {
@@ -79,6 +80,15 @@ func (r *bookingRepositoryStub) ExpireOverdueHolds(context.Context, int32) (int,
 func (r *bookingRepositoryStub) ListActiveOccupancies(context.Context, []string, time.Time, time.Time) ([]model.Occupancy, error) {
 	return r.occupancies, nil
 }
+func (r *bookingRepositoryStub) TransitionBooking(_ context.Context, _ string, decide func(model.Booking) (*bookingDomain.StatusChange, error)) (model.Booking, error) {
+	change, err := decide(r.stored)
+	r.change = change
+	if err != nil || change == nil {
+		return r.stored, err
+	}
+	r.stored.Status, r.stored.HoldExpiresAt = change.To, change.HoldExpiresAt
+	return r.stored, nil
+}
 
 var bookingNow = time.Date(2026, 12, 2, 2, 0, 0, 0, time.UTC) // 09:00 Asia/Ho_Chi_Minh
 
@@ -91,10 +101,12 @@ func holdInput() bookingDomain.CreateHoldInput {
 }
 
 func TestBookingStateMachine(t *testing.T) {
-	statuses := []string{"PENDING_PAYMENT", "CONFIRMED", "PAYMENT_FAILED", "EXPIRED", "CHECKED_IN", "COMPLETED", "CANCELLED"}
+	statuses := []string{"PENDING_PAYMENT", "PAYMENT_REVIEW", "CONFIRMED", "PAYMENT_FAILED", "EXPIRED", "CHECKED_IN", "COMPLETED", "CANCELLED"}
 	allowed := map[[2]string]bool{
 		{"PENDING_PAYMENT", "CONFIRMED"}: true, {"PENDING_PAYMENT", "PAYMENT_FAILED"}: true, {"PENDING_PAYMENT", "EXPIRED"}: true,
-		{"CONFIRMED", "CHECKED_IN"}: true, {"CONFIRMED", "CANCELLED"}: true, {"CHECKED_IN", "COMPLETED"}: true,
+		{"PENDING_PAYMENT", "PAYMENT_REVIEW"}: true, {"PAYMENT_REVIEW", "CONFIRMED"}: true, {"PAYMENT_REVIEW", "PAYMENT_FAILED"}: true,
+		{"PAYMENT_REVIEW", "EXPIRED"}: true,
+		{"CONFIRMED", "CHECKED_IN"}:   true, {"CONFIRMED", "CANCELLED"}: true, {"CHECKED_IN", "COMPLETED"}: true,
 	}
 	for _, from := range statuses {
 		for _, to := range statuses {

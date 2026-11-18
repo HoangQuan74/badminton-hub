@@ -20,6 +20,15 @@ service BookingService {
   // Service callers.
   rpc ExpireHolds(ExpireHoldsRequest) returns (ExpireHoldsResponse);           // Cron
   rpc GetPayableBooking(GetBookingRequest) returns (PayableBookingResponse);  // Payment
+  // SubmitPayment moves a live hold to PAYMENT_REVIEW after the customer sent
+  // transfer evidence; the court stays held until the decision or the start
+  // time. Repeating it for a booking already in review is a no-op.
+  rpc SubmitPayment(SubmitPaymentRequest) returns (BookingResponse);          // Payment
+  // ApplyPaymentDecision confirms (and writes booking.confirmed.v1 to the
+  // outbox in the same transaction) or fails the booking and frees the court.
+  // Repeating an applied decision returns the booking unchanged; any other
+  // state answers FAILED_PRECONDITION with reason BOOKING_NOT_PAYABLE.
+  rpc ApplyPaymentDecision(ApplyPaymentDecisionRequest) returns (BookingResponse); // Payment
 }
 
 message CreateHoldRequest {
@@ -49,7 +58,7 @@ message Booking {
   string court_id = 2;
   string venue_id = 3;
   string organization_id = 4;
-  string status = 5;            // PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED, CHECKED_IN, COMPLETED, CANCELLED
+  string status = 5;            // PENDING_PAYMENT, PAYMENT_REVIEW, CONFIRMED, PAYMENT_FAILED, EXPIRED, CHECKED_IN, COMPLETED, CANCELLED
   string source = 6;            // ONLINE or WALK_IN
   string local_date = 7;
   int32 start_minute = 8;
@@ -57,7 +66,7 @@ message Booking {
   string timezone = 10;
   string starts_at = 11;        // RFC 3339 UTC
   string ends_at = 12;
-  string hold_expires_at = 13;  // empty unless PENDING_PAYMENT
+  string hold_expires_at = 13;  // PENDING_PAYMENT: hold deadline; PAYMENT_REVIEW: start time; else empty
   int64 total_amount_vnd = 14;
   repeated PriceLine price_lines = 15;
   string cancellation_policy_code = 16;
@@ -126,4 +135,19 @@ message PayableBookingResponse {
   int64 total_amount_vnd = 6;
   string hold_expires_at = 7;
   bool payable = 8;   // PENDING_PAYMENT and the hold has not expired
+  Booking booking = 9;
+}
+
+message SubmitPaymentRequest {
+  string booking_id = 1;
+  string customer_id = 2;   // must own the booking
+  string payment_id = 3;
+}
+
+message ApplyPaymentDecisionRequest {
+  string booking_id = 1;
+  string payment_id = 2;
+  bool approved = 3;
+  string actor_id = 4;      // tenant owner or staff who reviewed the evidence
+  string note = 5;
 }

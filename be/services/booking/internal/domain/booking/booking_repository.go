@@ -34,6 +34,21 @@ type BookingRepository interface {
 	ExpireOverdueHolds(ctx context.Context, limit int32) (expired int, skipped bool, err error)
 	// ListActiveOccupancies ignores holds whose expiry has passed.
 	ListActiveOccupancies(ctx context.Context, venueIDs []string, from, to time.Time) ([]model.Occupancy, error)
+	// TransitionBooking locks the booking row, asks decide for a change (nil
+	// means nothing to do) and applies it with its audit row, the court release
+	// and the outbox event in one transaction. It returns the current booking.
+	TransitionBooking(ctx context.Context, bookingID string, decide func(model.Booking) (*StatusChange, error)) (model.Booking, error)
+}
+
+// StatusChange is one validated state-machine step.
+type StatusChange struct {
+	To            string
+	HoldExpiresAt *time.Time
+	ActorType     string
+	ActorID       string
+	Reason        string
+	ReleaseCourt  bool
+	Event         *model.OutboxEvent
 }
 
 // CatalogPricing reads court ownership, quotes and priced slots from Catalog.

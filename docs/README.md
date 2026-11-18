@@ -48,4 +48,5 @@ The numbered documents in the parent `docs` directory remain the detailed source
 - [Catalog Refactor](tasks/catalog-refactor.md) - module ownership, snapshot authorization and verification.
 - [Service Communication Plan](tasks/service-communication.md) - trust boundaries, business RPCs, delivery phases and cutover.
 - [Booking Holds](tasks/booking-hold.md) - venue review, search, availability, holds, Cron expiry and the Payment boundary.
+- [Manual Payment](tasks/manual-payment.md) - venue receiving accounts, bank-transfer evidence and owner/staff review (MVP section 5).
 - [MVP Phase 1](tasks/mvp-phase1.md) - basic booking, payment, cancellation and check-in features with current status.

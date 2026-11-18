@@ -222,3 +222,25 @@ footer { display: flex; justify-content: space-between; padding: 25px clamp(24px
 .price-lines { display: grid; gap: 6px; margin: 16px 0 8px; padding: 0; list-style: none; }
 .price-lines li { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
 .booking-total { font-size: 18px; }
+
+/* Manual bank transfer */
+.portal-notice.success { color: #1f5133; border-color: #a9d3b4; background: #e4f5e8; }
+.payment-panel { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.payment-panel h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; }
+.payee-list { display: grid; gap: 8px; margin: 14px 0; }
+.payee-row { display: grid; grid-template-columns: minmax(120px, 160px) 1fr; align-items: center; gap: 10px; }
+.payee-row dt { color: var(--muted); font-size: 14px; }
+.payee-row dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; overflow-wrap: anywhere; }
+.payee-row .panel-muted { margin: 0; }
+.payment-qr { display: block; width: min(100%, 240px); margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.payment-image { display: block; max-width: min(100%, 360px); max-height: 420px; margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; object-fit: contain; background: white; }
+.image-picker { display: grid; gap: 6px; margin: 16px 0; }
+.image-picker .panel-muted, .image-picker .field-error { margin: 0; }
+.payment-account input, .payment-review-item input, #payment-filter { width: min(100%, 420px); height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: white; }
+.payment-review-list { display: grid; gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
+.payment-review-item { padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: #fbfdf9; }
+.payment-review-item p { margin: 6px 0; }
+.payment-review-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+@media (max-width: 560px) {
+  .payee-row { grid-template-columns: 1fr; gap: 2px; }
+}

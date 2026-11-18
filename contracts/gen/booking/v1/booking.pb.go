@@ -267,7 +267,7 @@ type Booking struct {
 	CourtId                string                 `protobuf:"bytes,2,opt,name=court_id,json=courtId,proto3" json:"court_id,omitempty"`
 	VenueId                string                 `protobuf:"bytes,3,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
 	OrganizationId         string                 `protobuf:"bytes,4,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
-	Status                 string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"` // PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED, CHECKED_IN, COMPLETED, CANCELLED
+	Status                 string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"` // PENDING_PAYMENT, PAYMENT_REVIEW, CONFIRMED, PAYMENT_FAILED, EXPIRED, CHECKED_IN, COMPLETED, CANCELLED
 	Source                 string                 `protobuf:"bytes,6,opt,name=source,proto3" json:"source,omitempty"` // ONLINE or WALK_IN
 	LocalDate              string                 `protobuf:"bytes,7,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
 	StartMinute            int32                  `protobuf:"varint,8,opt,name=start_minute,json=startMinute,proto3" json:"start_minute,omitempty"`
@@ -275,7 +275,7 @@ type Booking struct {
 	Timezone               string                 `protobuf:"bytes,10,opt,name=timezone,proto3" json:"timezone,omitempty"`
 	StartsAt               string                 `protobuf:"bytes,11,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"` // RFC 3339 UTC
 	EndsAt                 string                 `protobuf:"bytes,12,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
-	HoldExpiresAt          string                 `protobuf:"bytes,13,opt,name=hold_expires_at,json=holdExpiresAt,proto3" json:"hold_expires_at,omitempty"` // empty unless PENDING_PAYMENT
+	HoldExpiresAt          string                 `protobuf:"bytes,13,opt,name=hold_expires_at,json=holdExpiresAt,proto3" json:"hold_expires_at,omitempty"` // PENDING_PAYMENT: hold deadline; PAYMENT_REVIEW: start time; else empty
 	TotalAmountVnd         int64                  `protobuf:"varint,14,opt,name=total_amount_vnd,json=totalAmountVnd,proto3" json:"total_amount_vnd,omitempty"`
 	PriceLines             []*PriceLine           `protobuf:"bytes,15,rep,name=price_lines,json=priceLines,proto3" json:"price_lines,omitempty"`
 	CancellationPolicyCode string                 `protobuf:"bytes,16,opt,name=cancellation_policy_code,json=cancellationPolicyCode,proto3" json:"cancellation_policy_code,omitempty"`
@@ -1035,6 +1035,7 @@ type PayableBookingResponse struct {
 	TotalAmountVnd int64                  `protobuf:"varint,6,opt,name=total_amount_vnd,json=totalAmountVnd,proto3" json:"total_amount_vnd,omitempty"`
 	HoldExpiresAt  string                 `protobuf:"bytes,7,opt,name=hold_expires_at,json=holdExpiresAt,proto3" json:"hold_expires_at,omitempty"`
 	Payable        bool                   `protobuf:"varint,8,opt,name=payable,proto3" json:"payable,omitempty"` // PENDING_PAYMENT and the hold has not expired
+	Booking        *Booking               `protobuf:"bytes,9,opt,name=booking,proto3" json:"booking,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1123,6 +1124,149 @@ func (x *PayableBookingResponse) GetPayable() bool {
 		return x.Payable
 	}
 	return false
+}
+
+func (x *PayableBookingResponse) GetBooking() *Booking {
+	if x != nil {
+		return x.Booking
+	}
+	return nil
+}
+
+type SubmitPaymentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BookingId     string                 `protobuf:"bytes,1,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	CustomerId    string                 `protobuf:"bytes,2,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"` // must own the booking
+	PaymentId     string                 `protobuf:"bytes,3,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitPaymentRequest) Reset() {
+	*x = SubmitPaymentRequest{}
+	mi := &file_booking_v1_booking_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitPaymentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitPaymentRequest) ProtoMessage() {}
+
+func (x *SubmitPaymentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_booking_v1_booking_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitPaymentRequest.ProtoReflect.Descriptor instead.
+func (*SubmitPaymentRequest) Descriptor() ([]byte, []int) {
+	return file_booking_v1_booking_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SubmitPaymentRequest) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *SubmitPaymentRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *SubmitPaymentRequest) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+type ApplyPaymentDecisionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BookingId     string                 `protobuf:"bytes,1,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	PaymentId     string                 `protobuf:"bytes,2,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	Approved      bool                   `protobuf:"varint,3,opt,name=approved,proto3" json:"approved,omitempty"`
+	ActorId       string                 `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"` // tenant owner or staff who reviewed the evidence
+	Note          string                 `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyPaymentDecisionRequest) Reset() {
+	*x = ApplyPaymentDecisionRequest{}
+	mi := &file_booking_v1_booking_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyPaymentDecisionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyPaymentDecisionRequest) ProtoMessage() {}
+
+func (x *ApplyPaymentDecisionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_booking_v1_booking_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyPaymentDecisionRequest.ProtoReflect.Descriptor instead.
+func (*ApplyPaymentDecisionRequest) Descriptor() ([]byte, []int) {
+	return file_booking_v1_booking_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ApplyPaymentDecisionRequest) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *ApplyPaymentDecisionRequest) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+func (x *ApplyPaymentDecisionRequest) GetApproved() bool {
+	if x != nil {
+		return x.Approved
+	}
+	return false
+}
+
+func (x *ApplyPaymentDecisionRequest) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *ApplyPaymentDecisionRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
 }
 
 var File_booking_v1_booking_proto protoreflect.FileDescriptor
@@ -1219,7 +1363,7 @@ const file_booking_v1_booking_proto_rawDesc = "" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\"I\n" +
 	"\x13ExpireHoldsResponse\x12\x18\n" +
 	"\aexpired\x18\x01 \x01(\x05R\aexpired\x12\x18\n" +
-	"\askipped\x18\x02 \x01(\bR\askipped\"\xa0\x02\n" +
+	"\askipped\x18\x02 \x01(\bR\askipped\"\xd9\x02\n" +
 	"\x16PayableBookingResponse\x12\x1d\n" +
 	"\n" +
 	"booking_id\x18\x01 \x01(\tR\tbookingId\x12\x1f\n" +
@@ -1230,7 +1374,23 @@ const file_booking_v1_booking_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\tR\x06status\x12(\n" +
 	"\x10total_amount_vnd\x18\x06 \x01(\x03R\x0etotalAmountVnd\x12&\n" +
 	"\x0fhold_expires_at\x18\a \x01(\tR\rholdExpiresAt\x12\x18\n" +
-	"\apayable\x18\b \x01(\bR\apayable2\xef\x05\n" +
+	"\apayable\x18\b \x01(\bR\apayable\x127\n" +
+	"\abooking\x18\t \x01(\v2\x1d.badminton.booking.v1.BookingR\abooking\"u\n" +
+	"\x14SubmitPaymentRequest\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x01 \x01(\tR\tbookingId\x12\x1f\n" +
+	"\vcustomer_id\x18\x02 \x01(\tR\n" +
+	"customerId\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x03 \x01(\tR\tpaymentId\"\xa6\x01\n" +
+	"\x1bApplyPaymentDecisionRequest\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x01 \x01(\tR\tbookingId\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x02 \x01(\tR\tpaymentId\x12\x1a\n" +
+	"\bapproved\x18\x03 \x01(\bR\bapproved\x12\x19\n" +
+	"\bactor_id\x18\x04 \x01(\tR\aactorId\x12\x12\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note2\xc5\a\n" +
 	"\x0eBookingService\x12\\\n" +
 	"\n" +
 	"CreateHold\x12'.badminton.booking.v1.CreateHoldRequest\x1a%.badminton.booking.v1.BookingResponse\x12^\n" +
@@ -1239,7 +1399,9 @@ const file_booking_v1_booking_proto_rawDesc = "" +
 	"\x0fGetAvailability\x12,.badminton.booking.v1.GetAvailabilityRequest\x1a*.badminton.booking.v1.AvailabilityResponse\x12w\n" +
 	"\x12SearchAvailability\x12/.badminton.booking.v1.SearchAvailabilityRequest\x1a0.badminton.booking.v1.SearchAvailabilityResponse\x12b\n" +
 	"\vExpireHolds\x12(.badminton.booking.v1.ExpireHoldsRequest\x1a).badminton.booking.v1.ExpireHoldsResponse\x12j\n" +
-	"\x11GetPayableBooking\x12'.badminton.booking.v1.GetBookingRequest\x1a,.badminton.booking.v1.PayableBookingResponseBGZEgithub.com/kainguyen/badminton-hub/contracts/gen/booking/v1;bookingv1b\x06proto3"
+	"\x11GetPayableBooking\x12'.badminton.booking.v1.GetBookingRequest\x1a,.badminton.booking.v1.PayableBookingResponse\x12b\n" +
+	"\rSubmitPayment\x12*.badminton.booking.v1.SubmitPaymentRequest\x1a%.badminton.booking.v1.BookingResponse\x12p\n" +
+	"\x14ApplyPaymentDecision\x121.badminton.booking.v1.ApplyPaymentDecisionRequest\x1a%.badminton.booking.v1.BookingResponseBGZEgithub.com/kainguyen/badminton-hub/contracts/gen/booking/v1;bookingv1b\x06proto3"
 
 var (
 	file_booking_v1_booking_proto_rawDescOnce sync.Once
@@ -1253,24 +1415,26 @@ func file_booking_v1_booking_proto_rawDescGZIP() []byte {
 	return file_booking_v1_booking_proto_rawDescData
 }
 
-var file_booking_v1_booking_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_booking_v1_booking_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_booking_v1_booking_proto_goTypes = []any{
-	(*CreateHoldRequest)(nil),          // 0: badminton.booking.v1.CreateHoldRequest
-	(*GetBookingRequest)(nil),          // 1: badminton.booking.v1.GetBookingRequest
-	(*ListMyBookingsRequest)(nil),      // 2: badminton.booking.v1.ListMyBookingsRequest
-	(*PriceLine)(nil),                  // 3: badminton.booking.v1.PriceLine
-	(*Booking)(nil),                    // 4: badminton.booking.v1.Booking
-	(*BookingResponse)(nil),            // 5: badminton.booking.v1.BookingResponse
-	(*ListBookingsResponse)(nil),       // 6: badminton.booking.v1.ListBookingsResponse
-	(*GetAvailabilityRequest)(nil),     // 7: badminton.booking.v1.GetAvailabilityRequest
-	(*AvailableSlot)(nil),              // 8: badminton.booking.v1.AvailableSlot
-	(*AvailabilityResponse)(nil),       // 9: badminton.booking.v1.AvailabilityResponse
-	(*SearchAvailabilityRequest)(nil),  // 10: badminton.booking.v1.SearchAvailabilityRequest
-	(*VenueAvailability)(nil),          // 11: badminton.booking.v1.VenueAvailability
-	(*SearchAvailabilityResponse)(nil), // 12: badminton.booking.v1.SearchAvailabilityResponse
-	(*ExpireHoldsRequest)(nil),         // 13: badminton.booking.v1.ExpireHoldsRequest
-	(*ExpireHoldsResponse)(nil),        // 14: badminton.booking.v1.ExpireHoldsResponse
-	(*PayableBookingResponse)(nil),     // 15: badminton.booking.v1.PayableBookingResponse
+	(*CreateHoldRequest)(nil),           // 0: badminton.booking.v1.CreateHoldRequest
+	(*GetBookingRequest)(nil),           // 1: badminton.booking.v1.GetBookingRequest
+	(*ListMyBookingsRequest)(nil),       // 2: badminton.booking.v1.ListMyBookingsRequest
+	(*PriceLine)(nil),                   // 3: badminton.booking.v1.PriceLine
+	(*Booking)(nil),                     // 4: badminton.booking.v1.Booking
+	(*BookingResponse)(nil),             // 5: badminton.booking.v1.BookingResponse
+	(*ListBookingsResponse)(nil),        // 6: badminton.booking.v1.ListBookingsResponse
+	(*GetAvailabilityRequest)(nil),      // 7: badminton.booking.v1.GetAvailabilityRequest
+	(*AvailableSlot)(nil),               // 8: badminton.booking.v1.AvailableSlot
+	(*AvailabilityResponse)(nil),        // 9: badminton.booking.v1.AvailabilityResponse
+	(*SearchAvailabilityRequest)(nil),   // 10: badminton.booking.v1.SearchAvailabilityRequest
+	(*VenueAvailability)(nil),           // 11: badminton.booking.v1.VenueAvailability
+	(*SearchAvailabilityResponse)(nil),  // 12: badminton.booking.v1.SearchAvailabilityResponse
+	(*ExpireHoldsRequest)(nil),          // 13: badminton.booking.v1.ExpireHoldsRequest
+	(*ExpireHoldsResponse)(nil),         // 14: badminton.booking.v1.ExpireHoldsResponse
+	(*PayableBookingResponse)(nil),      // 15: badminton.booking.v1.PayableBookingResponse
+	(*SubmitPaymentRequest)(nil),        // 16: badminton.booking.v1.SubmitPaymentRequest
+	(*ApplyPaymentDecisionRequest)(nil), // 17: badminton.booking.v1.ApplyPaymentDecisionRequest
 }
 var file_booking_v1_booking_proto_depIdxs = []int32{
 	3,  // 0: badminton.booking.v1.Booking.price_lines:type_name -> badminton.booking.v1.PriceLine
@@ -1278,25 +1442,30 @@ var file_booking_v1_booking_proto_depIdxs = []int32{
 	4,  // 2: badminton.booking.v1.ListBookingsResponse.items:type_name -> badminton.booking.v1.Booking
 	8,  // 3: badminton.booking.v1.AvailabilityResponse.slots:type_name -> badminton.booking.v1.AvailableSlot
 	11, // 4: badminton.booking.v1.SearchAvailabilityResponse.items:type_name -> badminton.booking.v1.VenueAvailability
-	0,  // 5: badminton.booking.v1.BookingService.CreateHold:input_type -> badminton.booking.v1.CreateHoldRequest
-	1,  // 6: badminton.booking.v1.BookingService.GetMyBooking:input_type -> badminton.booking.v1.GetBookingRequest
-	2,  // 7: badminton.booking.v1.BookingService.ListMyBookings:input_type -> badminton.booking.v1.ListMyBookingsRequest
-	7,  // 8: badminton.booking.v1.BookingService.GetAvailability:input_type -> badminton.booking.v1.GetAvailabilityRequest
-	10, // 9: badminton.booking.v1.BookingService.SearchAvailability:input_type -> badminton.booking.v1.SearchAvailabilityRequest
-	13, // 10: badminton.booking.v1.BookingService.ExpireHolds:input_type -> badminton.booking.v1.ExpireHoldsRequest
-	1,  // 11: badminton.booking.v1.BookingService.GetPayableBooking:input_type -> badminton.booking.v1.GetBookingRequest
-	5,  // 12: badminton.booking.v1.BookingService.CreateHold:output_type -> badminton.booking.v1.BookingResponse
-	5,  // 13: badminton.booking.v1.BookingService.GetMyBooking:output_type -> badminton.booking.v1.BookingResponse
-	6,  // 14: badminton.booking.v1.BookingService.ListMyBookings:output_type -> badminton.booking.v1.ListBookingsResponse
-	9,  // 15: badminton.booking.v1.BookingService.GetAvailability:output_type -> badminton.booking.v1.AvailabilityResponse
-	12, // 16: badminton.booking.v1.BookingService.SearchAvailability:output_type -> badminton.booking.v1.SearchAvailabilityResponse
-	14, // 17: badminton.booking.v1.BookingService.ExpireHolds:output_type -> badminton.booking.v1.ExpireHoldsResponse
-	15, // 18: badminton.booking.v1.BookingService.GetPayableBooking:output_type -> badminton.booking.v1.PayableBookingResponse
-	12, // [12:19] is the sub-list for method output_type
-	5,  // [5:12] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	4,  // 5: badminton.booking.v1.PayableBookingResponse.booking:type_name -> badminton.booking.v1.Booking
+	0,  // 6: badminton.booking.v1.BookingService.CreateHold:input_type -> badminton.booking.v1.CreateHoldRequest
+	1,  // 7: badminton.booking.v1.BookingService.GetMyBooking:input_type -> badminton.booking.v1.GetBookingRequest
+	2,  // 8: badminton.booking.v1.BookingService.ListMyBookings:input_type -> badminton.booking.v1.ListMyBookingsRequest
+	7,  // 9: badminton.booking.v1.BookingService.GetAvailability:input_type -> badminton.booking.v1.GetAvailabilityRequest
+	10, // 10: badminton.booking.v1.BookingService.SearchAvailability:input_type -> badminton.booking.v1.SearchAvailabilityRequest
+	13, // 11: badminton.booking.v1.BookingService.ExpireHolds:input_type -> badminton.booking.v1.ExpireHoldsRequest
+	1,  // 12: badminton.booking.v1.BookingService.GetPayableBooking:input_type -> badminton.booking.v1.GetBookingRequest
+	16, // 13: badminton.booking.v1.BookingService.SubmitPayment:input_type -> badminton.booking.v1.SubmitPaymentRequest
+	17, // 14: badminton.booking.v1.BookingService.ApplyPaymentDecision:input_type -> badminton.booking.v1.ApplyPaymentDecisionRequest
+	5,  // 15: badminton.booking.v1.BookingService.CreateHold:output_type -> badminton.booking.v1.BookingResponse
+	5,  // 16: badminton.booking.v1.BookingService.GetMyBooking:output_type -> badminton.booking.v1.BookingResponse
+	6,  // 17: badminton.booking.v1.BookingService.ListMyBookings:output_type -> badminton.booking.v1.ListBookingsResponse
+	9,  // 18: badminton.booking.v1.BookingService.GetAvailability:output_type -> badminton.booking.v1.AvailabilityResponse
+	12, // 19: badminton.booking.v1.BookingService.SearchAvailability:output_type -> badminton.booking.v1.SearchAvailabilityResponse
+	14, // 20: badminton.booking.v1.BookingService.ExpireHolds:output_type -> badminton.booking.v1.ExpireHoldsResponse
+	15, // 21: badminton.booking.v1.BookingService.GetPayableBooking:output_type -> badminton.booking.v1.PayableBookingResponse
+	5,  // 22: badminton.booking.v1.BookingService.SubmitPayment:output_type -> badminton.booking.v1.BookingResponse
+	5,  // 23: badminton.booking.v1.BookingService.ApplyPaymentDecision:output_type -> badminton.booking.v1.BookingResponse
+	15, // [15:24] is the sub-list for method output_type
+	6,  // [6:15] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_booking_v1_booking_proto_init() }
@@ -1310,7 +1479,7 @@ func file_booking_v1_booking_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_booking_v1_booking_proto_rawDesc), len(file_booking_v1_booking_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

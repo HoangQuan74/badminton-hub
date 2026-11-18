@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://badmintonhub.local/contracts/events/booking.confirmed.v1.json",
+  "title": "booking.confirmed.v1 payload",
+  "description": "Published by Booking on topic booking.events with key booking_id inside envelope.v1, written to the outbox in the same transaction as the confirmation. correlation_id is the payment ID. Consumers deduplicate by event_id.",
+  "type": "object",
+  "required": ["booking_id", "organization_id", "venue_id", "court_id", "customer_id", "starts_at", "ends_at", "total_amount_vnd", "payment_id"],
+  "properties": {
+    "booking_id": {"type": "string", "format": "uuid"},
+    "organization_id": {"type": "string", "format": "uuid"},
+    "venue_id": {"type": "string", "format": "uuid"},
+    "court_id": {"type": "string", "format": "uuid"},
+    "customer_id": {"type": "string", "format": "uuid"},
+    "starts_at": {"type": "string", "format": "date-time"},
+    "ends_at": {"type": "string", "format": "date-time"},
+    "total_amount_vnd": {"type": "integer", "minimum": 0},
+    "payment_id": {"type": "string", "format": "uuid"}
+  },
+  "additionalProperties": true
+}

@@ -4,9 +4,11 @@ package booking
 import "github.com/kainguyen/badminton-hub/be/services/booking/internal/constant"
 
 // allowedTransitions is the server-owned booking state machine
-// (docs/design/04-booking-state-machine.md). Creation enters PENDING_PAYMENT.
+// (docs/design/04-booking-state-machine.md). Creation enters PENDING_PAYMENT;
+// manual transfers wait in PAYMENT_REVIEW until the venue decides.
 var allowedTransitions = map[string][]string{
-	constant.BookingStatusPendingPayment: {constant.BookingStatusConfirmed, constant.BookingStatusPaymentFailed, constant.BookingStatusExpired},
+	constant.BookingStatusPendingPayment: {constant.BookingStatusPaymentReview, constant.BookingStatusConfirmed, constant.BookingStatusPaymentFailed, constant.BookingStatusExpired},
+	constant.BookingStatusPaymentReview:  {constant.BookingStatusConfirmed, constant.BookingStatusPaymentFailed, constant.BookingStatusExpired},
 	constant.BookingStatusConfirmed:      {constant.BookingStatusCheckedIn, constant.BookingStatusCancelled},
 	constant.BookingStatusCheckedIn:      {constant.BookingStatusCompleted},
 }

@@ -46,6 +46,7 @@ func newHoldFixture(t *testing.T) holdFixture {
 	staff := model.Actor{ID: uuid.NewString(), VenueScopes: []model.VenueScope{{VenueID: venue, OrganizationID: organization, Role: "venue_staff"}}}
 	t.Cleanup(func() {
 		ctx := context.Background()
+		_, _ = pool.Exec(ctx, `DELETE FROM booking.outbox_events WHERE aggregate_id IN (SELECT id FROM booking.bookings WHERE court_id = $1)`, court)
 		_, _ = pool.Exec(ctx, `DELETE FROM booking.booking_transitions WHERE booking_id IN (SELECT id FROM booking.bookings WHERE court_id = $1)`, court)
 		_, _ = pool.Exec(ctx, `DELETE FROM booking.bookings WHERE court_id = $1`, court)
 		_, _ = pool.Exec(ctx, `DELETE FROM booking.court_blocks WHERE id IN (SELECT id FROM booking.court_occupancies WHERE court_id = $1)`, court)

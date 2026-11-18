@@ -83,3 +83,25 @@ type VenueAvailability struct {
 	AvailableSlots int32
 	MinPriceVND    int64
 }
+
+// OutboxEvent is an integration event stored with the change that caused it.
+type OutboxEvent struct {
+	ID             string
+	EventType      string
+	Topic          string
+	Key            string
+	AggregateID    string
+	OrganizationID string
+	Payload        []byte // full envelope
+	OccurredAt     time.Time
+}
+
+// OutboxMessage is a pending outbox row handed to the publisher.
+type OutboxMessage struct {
+	ID        string
+	Topic     string
+	Key       string
+	EventType string
+	Payload   []byte
+	Attempts  int32
+}

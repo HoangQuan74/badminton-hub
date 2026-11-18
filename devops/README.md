@@ -227,18 +227,24 @@ Design and decisions: `docs/tasks/venue-schedule-pricing.md`.
   privileged role before deploying. The `x-migrations-table` suffix keeps each
   service's migration history separate in a co-located database.
 - **Holds, Cron and Payment.** Booking holds courts for `BOOKING_HOLD_TTL`
-  (default 5m). Cron (`cron` service) calls `Booking.ExpireHolds` with
-  `CRON_BOOKING_CONTEXT_SECRET` = `BOOKING_CRON_CONTEXT_SECRET`. Payment is a
-  skeleton (`payment` service, `payment-migrate`) until MVP section 5; it will
-  call Booking with `PAYMENT_BOOKING_CONTEXT_SECRET` =
-  `BOOKING_PAYMENT_CONTEXT_SECRET`.
+  (default 15m). Cron (`cron` service) calls `Booking.ExpireHolds` with
+  `CRON_BOOKING_CONTEXT_SECRET` = `BOOKING_CRON_CONTEXT_SECRET`, and
+  `Payment.SyncBookingDecisions` with `CRON_PAYMENT_CONTEXT_SECRET` =
+  `PAYMENT_CRON_CONTEXT_SECRET`. Payment (`payment`, `payment-migrate`) runs
+  manual bank transfers (`docs/tasks/manual-payment.md`): it calls Booking with
+  `PAYMENT_BOOKING_CONTEXT_SECRET` = `BOOKING_PAYMENT_CONTEXT_SECRET` and is
+  reached by the Gateway with `USER_GATEWAY_PAYMENT_CONTEXT_SECRET` =
+  `PAYMENT_GATEWAY_CONTEXT_SECRET`. Transfer evidence and QR images (up to
+  5 MiB) are stored in the `payment` schema; include it in backups. Booking
+  publishes `booking.confirmed.v1` from its outbox when `BOOKING_KAFKA_BROKERS`
+  is set. Monitor payments with `booking_sync = 'PENDING'`.
 - **Venue publication.** Owners submit DRAFT venues; platform admins publish
   or return them in the admin portal (`/api/v1/admin/venues`).
 - **End-to-end check** without Docker, against any disposable PostgreSQL 17:
 
   ```bash
   E2E_POSTGRES_URL='postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable' \
-    be/tests/e2e/booking/court_blocks.sh   # also: booking_flow.sh
+    be/tests/e2e/booking/court_blocks.sh   # also: booking_flow.sh, manual_payment.sh
   ```
 
 ### Local fixtures and storage

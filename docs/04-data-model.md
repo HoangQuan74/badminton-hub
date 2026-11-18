@@ -130,7 +130,8 @@ Implemented in Booking migration `000002`; the ID equals the
 `court_occupancies` row (`kind = BOOKING`). Fields below plus `timezone`,
 `local_date`, `start_minute`, `end_minute`, `pricing_snapshot` (rule lines and
 `pricing_version`) and `cancellation_policy_code`. `hold_expires_at` is set
-exactly while `PENDING_PAYMENT`.
+exactly while `PENDING_PAYMENT` (hold deadline) or `PAYMENT_REVIEW` (equal to
+`starts_at`; migration `000003`). Booking also keeps `booking.outbox_events`.
 
 
 - `id`
@@ -163,16 +164,30 @@ exactly while `PENDING_PAYMENT`.
 - `venue_id`, `actor_id`, `from_status`, `to_status`, `note`, `created_at`
 - Written for every submit (owner) and review (admin) decision.
 
-### payments
+### venue_payment_accounts (Payment)
 
-- `id`
-- `booking_id`
-- `status`
-- `amount_vnd`
-- `provider`
-- `provider_transaction_id`
-- `created_at`, `updated_at`
-- unique `(provider, provider_transaction_id)`
+- `venue_id` (PK), `organization_id`, `bank_name`, `account_number`,
+  `account_name`, optional `qr_file_id`, `version`, `updated_by`
+- Every version is copied to `venue_payment_account_changes`.
+
+### files (Payment)
+
+- `id`, `organization_id`, `purpose` (`PAYMENT_QR` or `TRANSFER_EVIDENCE`),
+  `content_type`, `size_bytes` (at most 5 MiB), `sha256`, `content`,
+  `created_by`; immutable
+
+### payment_intents (Payment)
+
+Implemented as `payment.payment_intents` (migrations `000001`, `000002`).
+
+- `id`, `booking_id`, `customer_id`, `organization_id`, `venue_id`, `court_id`
+- booking snapshot: `local_date`, `start_minute`, `end_minute`, `starts_at`
+- `amount_vnd` (from Booking), `provider` (`MANUAL_TRANSFER`)
+- `status`: `AWAITING_TRANSFER`, `PENDING_REVIEW`, `SUCCEEDED`, `FAILED`, `EXPIRED`
+- `payee` JSONB (account snapshot), unique `transfer_reference`, `expires_at`
+- optional `evidence_file_id`, `submitted_at`, `reviewed_by`, `reviewed_at`; `review_note`
+- `booking_sync` (`NONE`, `PENDING`, `DONE`), `booking_sync_attempts`, `booking_sync_error`
+- at most one open payment per booking; at most one `SUCCEEDED` per booking
 
 ### payment_events
 

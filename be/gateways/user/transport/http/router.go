@@ -16,6 +16,7 @@ import (
 	bookingV1 "github.com/kainguyen/badminton-hub/contracts/gen/booking/v1"
 	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
+	paymentV1 "github.com/kainguyen/badminton-hub/contracts/gen/payment/v1"
 )
 
 type Dependencies struct {
@@ -89,6 +90,21 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 	}
 	handler.RegisterSchedule(engine, schedule)
 	handler.RegisterBooking(engine, bookings)
+
+	payments := handler.PaymentDependencies{JWTSecret: dependencies.Config.JWTSecret, Timeout: dependencies.Config.DependencyTimeout}
+	if dependencies.Config.PaymentContextSecret != "" {
+		paymentConnection, err := grpcClient.Dial(context.Background(), dependencies.Config.PaymentGRPCTarget, grpcClient.Options{DialTimeout: dependencies.Config.DependencyTimeout, ServiceIdentity: platformService.UserGateway})
+		if err != nil {
+			return nil, err
+		}
+		paymentCodec, err := authcontext.NewCodec(dependencies.Config.PaymentContextSecret, platformService.UserGateway, platformService.Payment)
+		if err != nil {
+			return nil, err
+		}
+		payments.Payments = paymentV1.NewPaymentServiceClient(paymentConnection)
+		payments.PaymentCodec = paymentCodec
+	}
+	handler.RegisterPayment(engine, payments)
 
 	engine.GET("/health", health)
 	engine.GET("/ready", ready)
