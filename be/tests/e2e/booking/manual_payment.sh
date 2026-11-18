@@ -92,6 +92,8 @@ expect 200 "customer sees the confirmation" "$gateway/api/v1/bookings/$first" -H
 check "booking confirmed" 'd["booking"]["status"]' CONFIRMED
 events="$(psql "$db_url" -Atc "SELECT COUNT(*) FROM booking.outbox_events WHERE aggregate_id = '$first' AND event_type = 'booking.confirmed.v1'")"
 [[ "$events" == 1 ]] || { echo "FAIL booking.confirmed.v1 events: $events"; failures=$((failures + 1)); }
+fees="$(psql "$db_url" -Atc "SELECT payload->'payload'->>'platform_fee_vnd' || '/' || (payload->'payload'->>'venue_receivable_vnd') FROM booking.outbox_events WHERE aggregate_id = '$first'")"
+[[ "$fees" == 5000/95000 ]] || { echo "FAIL booking.confirmed.v1 commission: $fees"; failures=$((failures + 1)); }
 transitions="$(psql "$db_url" -Atc "SELECT string_agg(COALESCE(from_status,'-') || '>' || to_status || ':' || actor_type, ',' ORDER BY created_at) FROM booking.booking_transitions WHERE booking_id = '$first'")"
 [[ "$transitions" == "->PENDING_PAYMENT:CUSTOMER,PENDING_PAYMENT>PAYMENT_REVIEW:CUSTOMER,PAYMENT_REVIEW>CONFIRMED:STAFF" ]] || { echo "FAIL transitions: $transitions"; failures=$((failures + 1)); }
 

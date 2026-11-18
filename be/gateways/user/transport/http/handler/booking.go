@@ -21,19 +21,21 @@ type BookingDependencies struct {
 	Venues identityV1.IdentityVenueServiceClient
 	// Bookings and BookingCodec are nil when Booking is not configured.
 	Bookings     bookingV1.BookingServiceClient
+	Commissions  bookingV1.BookingCommissionServiceClient
 	BookingCodec *authcontext.Codec
 	JWTSecret    string
 	Timeout      time.Duration
 }
 
 type BookingHandler struct {
-	venues   identityV1.IdentityVenueServiceClient
-	bookings bookingV1.BookingServiceClient
-	codec    *authcontext.Codec
+	venues      identityV1.IdentityVenueServiceClient
+	bookings    bookingV1.BookingServiceClient
+	commissions bookingV1.BookingCommissionServiceClient
+	codec       *authcontext.Codec
 }
 
 func RegisterBooking(engine *gin.Engine, dependencies BookingDependencies) {
-	handler := &BookingHandler{venues: dependencies.Venues, bookings: dependencies.Bookings, codec: dependencies.BookingCodec}
+	handler := &BookingHandler{venues: dependencies.Venues, bookings: dependencies.Bookings, commissions: dependencies.Commissions, codec: dependencies.BookingCodec}
 	authentication := accessMiddleware.NewAccessTokenAuthenticator(dependencies.JWTSecret)
 	routes := engine.Group("")
 	routes.Use(catalogRequestBudget(dependencies.Timeout))
@@ -45,6 +47,38 @@ func RegisterBooking(engine *gin.Engine, dependencies BookingDependencies) {
 	customer.POST("", handler.CreateHold)
 	customer.GET("", handler.ListMyBookings)
 	customer.GET("/:booking_id", handler.GetMyBooking)
+
+	tenant := routes.Group("/api/v1/tenant")
+	tenant.Use(authentication.RequireAccessToken)
+	tenant.GET("/venues/:venue_id/commission", handler.GetVenueCommission)
+}
+
+// GetVenueCommission shows the venue's owner and staff the platform fee
+// charged on their online bookings. Customers never see commission data.
+func (h *BookingHandler) GetVenueCommission(c *gin.Context) {
+	ctx, ok := h.context(c)
+	if !ok {
+		return
+	}
+	if h.commissions == nil {
+		exception.WriteDependencyUnavailable(c)
+		return
+	}
+	result, err := h.commissions.GetVenueCommission(ctx, &bookingV1.GetVenueCommissionRequest{VenueId: c.Param("venue_id")})
+	if err != nil {
+		exception.WriteScheduleError(c, err, "VENUE_NOT_FOUND")
+		return
+	}
+	rule := result.GetRule()
+	var maxFee *int64
+	if rule.GetHasMaxFee() {
+		value := rule.GetMaxFeeVnd()
+		maxFee = &value
+	}
+	c.JSON(http.StatusOK, gin.H{"commission": gin.H{
+		"scope": rule.GetScope(), "rate_bps": rule.GetRateBps(), "fixed_fee_vnd": rule.GetFixedFeeVnd(),
+		"min_fee_vnd": rule.GetMinFeeVnd(), "max_fee_vnd": maxFee, "updated_at": rule.GetUpdatedAt(),
+	}})
 }
 
 func (h *BookingHandler) context(c *gin.Context) (context.Context, bool) {

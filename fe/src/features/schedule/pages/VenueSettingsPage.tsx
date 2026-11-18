@@ -11,6 +11,7 @@ import type { TranslationKey } from '@/lib/i18n'
 import { useI18n } from '@/lib/use-i18n'
 import { PaymentAccountEditor } from '@/features/payment/components/PaymentAccountEditor'
 import { PaymentReviewBoard } from '@/features/payment/components/PaymentReviewBoard'
+import { VenueCommissionNotice } from '@/features/commission/components/VenueCommissionNotice'
 import { CourtBlockBoard } from '../components/CourtBlockBoard'
 import { PricingRulesEditor } from '../components/PricingRulesEditor'
 import { ScheduleError } from '../components/ScheduleError'
@@ -113,7 +114,10 @@ export function VenueSettingsPage() {
           </>}
 
           {tab === 'payments' && <PaymentReviewBoard venueId={venueId} courts={courts.data ?? []} />}
-          {tab === 'account' && <PaymentAccountEditor venueId={venueId} canEdit={isOwner} />}
+          {tab === 'account' && <>
+            <PaymentAccountEditor venueId={venueId} canEdit={isOwner} />
+            <VenueCommissionNotice venueId={venueId} />
+          </>}
         </div>
       </section>}
     </PortalShell>

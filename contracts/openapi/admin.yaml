@@ -2,10 +2,12 @@ openapi: 3.0.3
 info:
   title: BadmintonHub Admin Gateway API
   version: 1.0.0
-  description: Public Admin Gateway routes backed by the private Identity gRPC service.
+  description: Public Admin Gateway routes backed by the private Identity and Booking gRPC services.
 servers:
   - url: /
 tags:
+  - name: Commission
+    description: Platform commission rules for online bookings (Booking service).
   - name: Admin Auth
     description: Administrator authentication and profile.
   - name: Staff
@@ -291,6 +293,91 @@ paths:
         '403': {description: Active administrator required.}
         '404': {description: Tenant not found; code TENANT_NOT_FOUND.}
         '409': {description: Conflicting decision or non-pending organization; code TENANT_STATE_CONFLICT.}
+  /api/v1/admin/commission-rules:
+    get:
+      operationId: listCommissionRules
+      tags: [Commission]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: All rules, PLATFORM first. Served by Booking; the Gateway verifies the admin token itself.
+      responses:
+        '200':
+          description: Commission rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/CommissionRule'}}
+        '401': {description: Admin token required.}
+        '403': {description: Platform admin required.}
+        '503': {description: DEPENDENCY_UNAVAILABLE.}
+    put:
+      operationId: upsertCommissionRule
+      tags: [Commission]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: >-
+        Creates (version 0) or replaces the rule of one target. New holds use the
+        new rule; existing bookings keep the rule snapshotted when they were held.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommissionRuleInput'}
+            example: {scope: ORGANIZATION, organization_id: 6f1c0d5e-2a8b-4c1d-9e3f-1a2b3c4d5e6f, rate_bps: 300, fixed_fee_vnd: 0, min_fee_vnd: 0, max_fee_vnd: 20000, note: Launch deal, version: 0}
+      responses:
+        '200':
+          description: Saved rule.
+          content:
+            application/json:
+              schema: {type: object, properties: {rule: {$ref: '#/components/schemas/CommissionRule'}}}
+        '400': {description: INVALID_REQUEST (bad scope/target, rate outside 0..10000, negative amounts, cap below minimum).}
+        '409': {description: VERSION_CONFLICT; reload and retry.}
+  /api/v1/admin/commission-rules/{rule_id}:
+    delete:
+      operationId: deleteCommissionRule
+      tags: [Commission]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: Removes an ORGANIZATION or VENUE override; the target falls back to the next rule. The PLATFORM rule cannot be deleted.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: version, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '204': {description: Deleted.}
+        '400': {description: INVALID_REQUEST, including deleting the PLATFORM rule.}
+        '404': {description: COMMISSION_RULE_NOT_FOUND.}
+        '409': {description: VERSION_CONFLICT.}
+  /api/v1/admin/commission-rules/preview:
+    post:
+      operationId: previewCommission
+      tags: [Commission]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: The rule a venue or organization gets today and the split of a sample amount.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                organization_id: {type: string, format: uuid}
+                venue_id: {type: string, format: uuid}
+                amount_vnd: {type: integer, format: int64, minimum: 0, maximum: 1000000000}
+      responses:
+        '200':
+          description: Preview.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rule: {$ref: '#/components/schemas/CommissionRule'}
+                  amount_vnd: {type: integer, format: int64}
+                  platform_fee_vnd: {type: integer, format: int64}
+                  venue_receivable_vnd: {type: integer, format: int64}
 components:
   securitySchemes:
     bearerAuth:
@@ -336,6 +423,30 @@ components:
             properties:
               registration: {$ref: '#/components/schemas/TenantRegistration'}
   schemas:
+    CommissionRuleInput:
+      type: object
+      required: [scope]
+      description: >-
+        fee = round_half_up(amount * rate_bps / 10000) + fixed_fee_vnd, capped by
+        max_fee_vnd (null = no cap), raised to min_fee_vnd, never above the amount.
+      properties:
+        scope: {type: string, enum: [PLATFORM, ORGANIZATION, VENUE]}
+        organization_id: {type: string, format: uuid, description: Required for ORGANIZATION; empty otherwise.}
+        venue_id: {type: string, format: uuid, description: Required for VENUE; empty otherwise.}
+        rate_bps: {type: integer, minimum: 0, maximum: 10000, description: Basis points; 500 = 5%.}
+        fixed_fee_vnd: {type: integer, format: int64, minimum: 0}
+        min_fee_vnd: {type: integer, format: int64, minimum: 0}
+        max_fee_vnd: {type: integer, format: int64, minimum: 0, nullable: true}
+        note: {type: string, maxLength: 500}
+        version: {type: integer, minimum: 0, description: 0 creates; otherwise the version being replaced.}
+    CommissionRule:
+      allOf:
+        - {$ref: '#/components/schemas/CommissionRuleInput'}
+        - type: object
+          properties:
+            id: {type: string, format: uuid}
+            updated_by: {type: string}
+            updated_at: {type: string, format: date-time}
     PermissionInput:
       type: object
       required: [module, path, action]

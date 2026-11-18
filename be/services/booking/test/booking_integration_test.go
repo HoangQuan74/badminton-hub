@@ -16,6 +16,7 @@ import (
 	"github.com/kainguyen/badminton-hub/be/services/booking/internal/model"
 	blockPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/block"
 	bookingPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/booking"
+	commissionPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/commission"
 )
 
 type holdFixture struct {
@@ -57,7 +58,7 @@ func newHoldFixture(t *testing.T) holdFixture {
 	catalog := &catalogStub{placement: placement}
 	return holdFixture{
 		pool:     pool,
-		service:  bookingDomain.NewService(bookingPostgres.NewRepository(pool), catalog, 5*time.Minute, uuid.NewString),
+		service:  bookingDomain.NewService(bookingPostgres.NewRepository(pool), catalog, commissionPostgres.NewRepository(pool), 5*time.Minute, uuid.NewString),
 		blocks:   blockDomain.NewService(blockPostgres.NewRepository(pool), directoryStub{placement: placement}, uuid.NewString),
 		catalog:  catalog,
 		customer: customer,

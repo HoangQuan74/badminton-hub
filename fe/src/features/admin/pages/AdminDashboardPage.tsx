@@ -3,7 +3,8 @@ import { VenueReviewQueue } from '@/features/venue/VenueReviewQueue'
 import { PermissionManager } from '@/features/permission/PermissionManager'
 import { RoleManager } from '@/features/role/RoleManager'
 import { StaffManager } from '@/features/staff/StaffManager'
-import { AlertTriangle, Building2, CheckCircle2, ClipboardCheck, LayoutDashboard, ShieldCheck, UsersRound } from 'lucide-react'
+import { CommissionManager } from '@/features/commission/components/CommissionManager'
+import { AlertTriangle, Building2, CheckCircle2, ClipboardCheck, LayoutDashboard, Percent, ShieldCheck, UsersRound } from 'lucide-react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { authApi } from '@/features/auth/auth.api'
@@ -31,6 +32,7 @@ export function AdminDashboardPage() {
     { label: t('portal.overview'), href: '/', icon: LayoutDashboard },
     { label: t('portal.reviewQueue'), href: '/#organizations', icon: ClipboardCheck },
     { label: t('portal.venuesAndCourts'), href: '/#venues', icon: Building2 },
+    { label: t('commission.title'), href: '/#commission', icon: Percent },
     { label: t('portal.accessControl'), href: '/#users', icon: UsersRound }
   ]
 
@@ -64,6 +66,7 @@ export function AdminDashboardPage() {
 
       {user.is_admin && <TenantRegistrationQueue />}
       {user.is_admin && <VenueReviewQueue />}
+      {user.is_admin && <CommissionManager />}
 
       <section className="portal-panel two-column-panels" id="venues">
         <div><p className="eyebrow">{t('portal.monitoring')}</p><h2>{t('portal.venuesAndCourts')}</h2><p className="panel-muted">{t('portal.venueBookingDescription')}</p><button className="panel-link" type="button" disabled>{t('portal.openMonitoring')} <span aria-hidden="true">→</span></button></div>

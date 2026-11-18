@@ -176,6 +176,7 @@ func bookingMessage(value model.Booking) *bookingV1.Booking {
 		Status: value.Status, Source: value.Source, LocalDate: value.LocalDate, StartMinute: value.StartMinute,
 		EndMinute: value.EndMinute, Timezone: value.Timezone, StartsAt: formatTime(value.StartsAt), EndsAt: formatTime(value.EndsAt),
 		TotalAmountVnd: value.TotalAmountVND, CancellationPolicyCode: value.CancellationPolicyCode, CreatedAt: formatTime(value.CreatedAt),
+		PlatformFeeVnd: value.PlatformFeeVND, VenueReceivableVnd: value.VenueReceivableVND,
 	}
 	if value.HoldExpiresAt != nil {
 		message.HoldExpiresAt = formatTime(*value.HoldExpiresAt)

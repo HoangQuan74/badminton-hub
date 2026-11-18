@@ -9,12 +9,12 @@ import (
 )
 
 type Config struct {
-	JWTSecret            string `env:"USER_GATEWAY_JWT_SECRET,required"`
-	CatalogContextSecret string `env:"USER_GATEWAY_CATALOG_CONTEXT_SECRET,required"`
-	IdentityGRPCTarget   string `env:"USER_GATEWAY_IDENTITY_GRPC_TARGET" envDefault:"127.0.0.1:9091"`
-	CatalogGRPCTarget    string `env:"USER_GATEWAY_CATALOG_GRPC_TARGET" envDefault:"127.0.0.1:9094"`
-	BookingContextSecret string `env:"USER_GATEWAY_BOOKING_CONTEXT_SECRET"`
-	BookingGRPCTarget    string `env:"USER_GATEWAY_BOOKING_GRPC_TARGET" envDefault:"127.0.0.1:9095"`
+	JWTSecret            string        `env:"USER_GATEWAY_JWT_SECRET,required"`
+	CatalogContextSecret string        `env:"USER_GATEWAY_CATALOG_CONTEXT_SECRET,required"`
+	IdentityGRPCTarget   string        `env:"USER_GATEWAY_IDENTITY_GRPC_TARGET" envDefault:"127.0.0.1:9091"`
+	CatalogGRPCTarget    string        `env:"USER_GATEWAY_CATALOG_GRPC_TARGET" envDefault:"127.0.0.1:9094"`
+	BookingContextSecret string        `env:"USER_GATEWAY_BOOKING_CONTEXT_SECRET"`
+	BookingGRPCTarget    string        `env:"USER_GATEWAY_BOOKING_GRPC_TARGET" envDefault:"127.0.0.1:9095"`
 	PaymentContextSecret string        `env:"USER_GATEWAY_PAYMENT_CONTEXT_SECRET"`
 	PaymentGRPCTarget    string        `env:"USER_GATEWAY_PAYMENT_GRPC_TARGET" envDefault:"127.0.0.1:9096"`
 	Address              string        `env:"USER_GATEWAY_HTTP_ADDR" envDefault:":8081"`

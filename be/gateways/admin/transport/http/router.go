@@ -7,11 +7,14 @@ import (
 	adminConfig "github.com/kainguyen/badminton-hub/be/gateways/admin/config"
 	adminDocs "github.com/kainguyen/badminton-hub/be/gateways/admin/docs"
 	handler "github.com/kainguyen/badminton-hub/be/gateways/admin/transport/http/handler"
+	adminMiddleware "github.com/kainguyen/badminton-hub/be/gateways/admin/transport/http/middleware"
+	"github.com/kainguyen/badminton-hub/be/platform/grpc/authcontext"
 	grpcClient "github.com/kainguyen/badminton-hub/be/platform/grpc/client"
 	httpContext "github.com/kainguyen/badminton-hub/be/platform/http/context"
 	httpMiddleware "github.com/kainguyen/badminton-hub/be/platform/http/middleware"
 	"github.com/kainguyen/badminton-hub/be/platform/metrics"
 	platformService "github.com/kainguyen/badminton-hub/be/platform/service"
+	bookingV1 "github.com/kainguyen/badminton-hub/contracts/gen/booking/v1"
 	identityV1 "github.com/kainguyen/badminton-hub/contracts/gen/identity/v1"
 )
 
@@ -43,6 +46,9 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 	handler.RegisterTenant(engine, identityV1.NewIdentityTenantServiceClient(connection))
 	handler.RegisterVenueReview(engine, identityV1.NewIdentityVenueServiceClient(connection))
 	handler.RegisterPermission(engine, identityV1.NewIdentityPermissionServiceClient(connection))
+	if err := registerBooking(engine, dependencies.Config); err != nil {
+		return nil, err
+	}
 
 	engine.GET("/health", health)
 	engine.GET("/ready", ready)
@@ -50,6 +56,24 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 
 	adminDocs.Register(engine)
 	return engine, nil
+}
+
+// registerBooking enables the commission routes when Booking is configured.
+// The dial does not block, so a Booking outage fails only these routes.
+func registerBooking(engine *gin.Engine, cfg adminConfig.Config) error {
+	if cfg.BookingContextSecret == "" {
+		return nil
+	}
+	codec, err := authcontext.NewCodec(cfg.BookingContextSecret, platformService.AdminGateway, platformService.Booking)
+	if err != nil {
+		return err
+	}
+	connection, err := grpcClient.Dial(context.Background(), cfg.BookingGRPCTarget, grpcClient.Options{DialTimeout: cfg.DependencyTimeout, ServiceIdentity: platformService.AdminGateway})
+	if err != nil {
+		return err
+	}
+	handler.RegisterCommission(engine, bookingV1.NewBookingCommissionServiceClient(connection), codec, adminMiddleware.NewAdminTokenAuthenticator(cfg.JWTSecret))
+	return nil
 }
 
 func health(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) }

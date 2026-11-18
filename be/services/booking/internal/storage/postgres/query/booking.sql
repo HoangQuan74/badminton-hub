@@ -2,12 +2,13 @@
 INSERT INTO booking.bookings (
     id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date,
     start_minute, end_minute, starts_at, ends_at, hold_expires_at, base_amount_vnd, total_amount_vnd,
-    pricing_snapshot, cancellation_policy_code, created_by
+    pricing_snapshot, cancellation_policy_code, created_by, platform_fee_vnd, venue_receivable_vnd, commission_snapshot
 ) VALUES (
     sqlc.arg(id), sqlc.arg(organization_id), sqlc.arg(venue_id), sqlc.arg(court_id), sqlc.narg(customer_id), sqlc.arg(source), sqlc.arg(status),
     sqlc.arg(timezone), sqlc.arg(local_date), sqlc.arg(start_minute), sqlc.arg(end_minute), sqlc.arg(starts_at), sqlc.arg(ends_at),
     sqlc.narg(hold_expires_at), sqlc.arg(base_amount_vnd), sqlc.arg(total_amount_vnd), sqlc.arg(pricing_snapshot),
-    sqlc.arg(cancellation_policy_code), sqlc.arg(created_by)
+    sqlc.arg(cancellation_policy_code), sqlc.arg(created_by), sqlc.arg(platform_fee_vnd), sqlc.arg(venue_receivable_vnd),
+    sqlc.narg(commission_snapshot)
 );
 
 -- name: InsertBookingTransition :exec
@@ -16,13 +17,15 @@ VALUES (sqlc.arg(id), sqlc.arg(booking_id), sqlc.narg(from_status), sqlc.arg(to_
 
 -- name: GetBooking :one
 SELECT id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date, start_minute, end_minute,
-       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at
+       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at,
+       platform_fee_vnd, venue_receivable_vnd, commission_snapshot
 FROM booking.bookings WHERE id = $1;
 
 -- name: ListCustomerBookings :many
 -- Keyset pagination on (created_at, id) descending.
 SELECT id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date, start_minute, end_minute,
-       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at
+       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at,
+       platform_fee_vnd, venue_receivable_vnd, commission_snapshot
 FROM booking.bookings
 WHERE customer_id = sqlc.arg(customer_id)
   AND (sqlc.narg(before_created_at)::timestamptz IS NULL
@@ -57,7 +60,8 @@ RETURNING b.id, previous.status AS from_status;
 
 -- name: LockBooking :one
 SELECT id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date, start_minute, end_minute,
-       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at
+       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at,
+       platform_fee_vnd, venue_receivable_vnd, commission_snapshot
 FROM booking.bookings WHERE id = $1
 FOR UPDATE;
 

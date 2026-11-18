@@ -49,6 +49,12 @@ func (r *Repository) CreateHold(ctx context.Context, params bookingDomain.Create
 	if err != nil {
 		return model.Booking{}, false, err
 	}
+	var commission []byte
+	if value.Commission != nil {
+		if commission, err = json.Marshal(value.Commission); err != nil {
+			return model.Booking{}, false, err
+		}
+	}
 	key := db.ClaimIdempotencyKeyParams{ActorID: actorID, Operation: constant.OperationCreateBookingHold, IdempotencyKey: params.IdempotencyKey, RequestHash: params.RequestHash}
 
 	var replayID uuid.UUID
@@ -90,6 +96,7 @@ func (r *Repository) CreateHold(ctx context.Context, params bookingDomain.Create
 			StartsAt: value.StartsAt, EndsAt: value.EndsAt, HoldExpiresAt: pgtype.Timestamptz{Time: *value.HoldExpiresAt, Valid: true},
 			BaseAmountVnd: value.TotalAmountVND, TotalAmountVnd: value.TotalAmountVND, PricingSnapshot: params.PricingSnapshot,
 			CancellationPolicyCode: value.CancellationPolicyCode, CreatedBy: actorID,
+			PlatformFeeVnd: value.PlatformFeeVND, VenueReceivableVnd: value.VenueReceivableVND, CommissionSnapshot: commission,
 		}); err != nil {
 			return fmt.Errorf("insert booking: %w", err)
 		}
@@ -324,6 +331,15 @@ func bookingModel(row db.GetBookingRow) (model.Booking, error) {
 		PriceLines:             snapshot.Lines,
 		CancellationPolicyCode: row.CancellationPolicyCode,
 		CreatedAt:              row.CreatedAt.UTC(),
+		PlatformFeeVND:         row.PlatformFeeVnd,
+		VenueReceivableVND:     row.VenueReceivableVnd,
+	}
+	if len(row.CommissionSnapshot) > 0 {
+		var commission model.CommissionSnapshot
+		if err := json.Unmarshal(row.CommissionSnapshot, &commission); err != nil {
+			return model.Booking{}, fmt.Errorf("decode commission snapshot: %w", err)
+		}
+		result.Commission = &commission
 	}
 	if row.CustomerID.Valid {
 		result.CustomerID = uuid.UUID(row.CustomerID.Bytes).String()

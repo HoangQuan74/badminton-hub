@@ -34,4 +34,6 @@ var (
 	// ErrBookingNotPayable: the booking cannot take this payment step (hold
 	// expired, already decided otherwise, or not in the expected state).
 	ErrBookingNotPayable = errors.New("booking is not payable")
+	// ErrVersionConflict: the caller edited a stale version of a resource.
+	ErrVersionConflict = errors.New("resource version conflict")
 )

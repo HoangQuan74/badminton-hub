@@ -14,7 +14,9 @@
     "starts_at": {"type": "string", "format": "date-time"},
     "ends_at": {"type": "string", "format": "date-time"},
     "total_amount_vnd": {"type": "integer", "minimum": 0},
-    "payment_id": {"type": "string", "format": "uuid"}
+    "payment_id": {"type": "string", "format": "uuid"},
+    "platform_fee_vnd": {"type": "integer", "minimum": 0, "description": "Commission snapshotted at hold creation; added in place (optional for consumers of older events)."},
+    "venue_receivable_vnd": {"type": "integer", "minimum": 0}
   },
   "additionalProperties": true
 }

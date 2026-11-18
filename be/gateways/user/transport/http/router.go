@@ -86,6 +86,7 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 		schedule.Blocks = bookingV1.NewBookingBlockServiceClient(bookingConnection)
 		schedule.BookingCodec = bookingCodec
 		bookings.Bookings = bookingV1.NewBookingServiceClient(bookingConnection)
+		bookings.Commissions = bookingV1.NewBookingCommissionServiceClient(bookingConnection)
 		bookings.BookingCodec = bookingCodec
 	}
 	handler.RegisterSchedule(engine, schedule)

@@ -36,6 +36,7 @@ type BookingBooking struct {
 	CreatedBy              uuid.UUID
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
+	CommissionSnapshot     []byte
 }
 
 type BookingBookingTransition struct {
@@ -47,6 +48,33 @@ type BookingBookingTransition struct {
 	ActorID    pgtype.UUID
 	Reason     string
 	CreatedAt  time.Time
+}
+
+type BookingCommissionRule struct {
+	ID             uuid.UUID
+	Scope          string
+	OrganizationID pgtype.UUID
+	VenueID        pgtype.UUID
+	RateBps        int32
+	FixedFeeVnd    int64
+	MinFeeVnd      int64
+	MaxFeeVnd      pgtype.Int8
+	Note           string
+	Version        int32
+	CreatedBy      pgtype.UUID
+	UpdatedBy      pgtype.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type BookingCommissionRuleChange struct {
+	ID        uuid.UUID
+	RuleID    uuid.UUID
+	Action    string
+	Version   int32
+	Rule      []byte
+	ActorID   pgtype.UUID
+	CreatedAt time.Time
 }
 
 type BookingCourtBlock struct {

@@ -148,6 +148,22 @@ Errors: `PAYMENT_ACCOUNT_NOT_CONFIGURED`, `BOOKING_NOT_PAYABLE`,
 `IMAGE_INVALID` (400). Payment reports evidence and decisions to Booking with
 idempotent gRPC commands, not events.
 
+### Platform commission
+
+Details: `docs/tasks/commission.md`. Booking owns the rules; Admin Gateway
+verifies the admin token and signs a context for Booking.
+
+```text
+GET    /api/v1/admin/commission-rules                       platform admin (Admin Gateway)
+PUT    /api/v1/admin/commission-rules                       platform admin; version 0 creates
+DELETE /api/v1/admin/commission-rules/{rule_id}?version=    platform admin; PLATFORM rule cannot be deleted
+POST   /api/v1/admin/commission-rules/preview               platform admin
+GET    /api/v1/tenant/venues/{venue_id}/commission          owner or venue staff (User Gateway)
+```
+
+Errors: `VERSION_CONFLICT` (409), `COMMISSION_RULE_NOT_FOUND` (404),
+`INVALID_REQUEST` (400). Customers never see commission fields.
+
 ### Schedule, pricing and court blocks
 
 Details and decisions: `docs/tasks/venue-schedule-pricing.md`. Times are
@@ -224,7 +240,8 @@ Events:
 - `booking.hold_created.v1`
 - `booking.hold_expired.v1`
 - `booking.confirmed.v1` (topic `booking.events`, key `booking_id`; written to
-  `booking.outbox_events` with the confirmation). Schema:
+  `booking.outbox_events` with the confirmation). Payload includes the
+  snapshotted `platform_fee_vnd` and `venue_receivable_vnd`. Schema:
   `contracts/events/booking.confirmed.v1.json`.
 - `booking.cancelled.v1`
 - `booking.checked_in.v1`

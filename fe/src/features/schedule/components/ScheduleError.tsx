@@ -23,7 +23,8 @@ const messages: Record<string, TranslationKey> = {
   BOOKING_NOT_PAYABLE: 'payment.error.notPayable',
   EVIDENCE_ALREADY_SUBMITTED: 'payment.error.alreadySubmitted',
   PAYMENT_NOT_REVIEWABLE: 'payment.error.notReviewable',
-  IMAGE_INVALID: 'payment.image.invalid'
+  IMAGE_INVALID: 'payment.image.invalid',
+  COMMISSION_RULE_NOT_FOUND: 'commission.error.notFound'
 }
 
 interface ScheduleErrorProps {

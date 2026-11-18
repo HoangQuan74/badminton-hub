@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -21,16 +22,17 @@ const localDateLayout = "2006-01-02"
 type Service struct {
 	repository BookingRepository
 	catalog    CatalogPricing
+	commission CommissionResolver
 	holdTTL    time.Duration
 	now        func() time.Time
 	newID      func() string
 }
 
-func NewService(repository BookingRepository, catalog CatalogPricing, holdTTL time.Duration, newID func() string) *Service {
+func NewService(repository BookingRepository, catalog CatalogPricing, commission CommissionResolver, holdTTL time.Duration, newID func() string) *Service {
 	if holdTTL <= 0 {
 		holdTTL = constant.DefaultHoldTTL
 	}
-	return &Service{repository: repository, catalog: catalog, holdTTL: holdTTL, now: time.Now, newID: newID}
+	return &Service{repository: repository, catalog: catalog, commission: commission, holdTTL: holdTTL, now: time.Now, newID: newID}
 }
 
 // WithClock replaces the clock in tests.
@@ -48,8 +50,9 @@ type CreateHoldInput struct {
 }
 
 // CreateHold reserves a court for the customer until the hold expires. The
-// price comes from Catalog and is snapshotted; the overlap decision belongs to
-// the database constraint.
+// price comes from Catalog and, with the commission rule that applies to the
+// venue, is snapshotted; the overlap decision belongs to the database
+// constraint.
 func (s *Service) CreateHold(ctx context.Context, actor model.Actor, input CreateHoldInput) (model.Booking, bool, error) {
 	if strings.TrimSpace(actor.ID) == "" || actor.IsAdmin {
 		return model.Booking{}, false, bookingException.ErrForbidden
@@ -88,6 +91,13 @@ func (s *Service) CreateHold(ctx context.Context, actor model.Actor, input Creat
 	if err != nil {
 		return model.Booking{}, false, err
 	}
+	rule, err := s.commission.Resolve(ctx, quote.OrganizationID, quote.VenueID)
+	if err != nil {
+		// The PLATFORM rule always exists; missing it is a broken deployment.
+		return model.Booking{}, false, fmt.Errorf("resolve commission: %w", err)
+	}
+	platformFee, venueReceivable := rule.Fee(quote.TotalVND)
+	commission := rule.Snapshot()
 	expiresAt := now.Add(s.holdTTL).UTC()
 	created, replayed, err := s.repository.CreateHold(ctx, CreateHoldParams{
 		Booking: model.Booking{
@@ -108,6 +118,9 @@ func (s *Service) CreateHold(ctx context.Context, actor model.Actor, input Creat
 			TotalAmountVND:         quote.TotalVND,
 			PriceLines:             quote.Lines,
 			CancellationPolicyCode: constant.CancellationPolicyDefault,
+			PlatformFeeVND:         platformFee,
+			VenueReceivableVND:     venueReceivable,
+			Commission:             &commission,
 		},
 		PricingSnapshot: snapshot,
 		ActorID:         actor.ID,
@@ -419,6 +432,7 @@ func (s *Service) confirmedEvent(current model.Booking, paymentID string, now ti
 			"booking_id": current.ID, "organization_id": current.OrganizationID, "venue_id": current.VenueID,
 			"court_id": current.CourtID, "customer_id": current.CustomerID, "starts_at": current.StartsAt.UTC().Format(time.RFC3339),
 			"ends_at": current.EndsAt.UTC().Format(time.RFC3339), "total_amount_vnd": current.TotalAmountVND, "payment_id": paymentID,
+			"platform_fee_vnd": current.PlatformFeeVND, "venue_receivable_vnd": current.VenueReceivableVND,
 		},
 	}
 	payload, err := json.Marshal(envelope)

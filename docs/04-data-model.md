@@ -27,8 +27,10 @@
 - `name`
 - `slug`
 - `status`
-- `commission_rate_bps`
 - `created_at`, `updated_at`
+
+Commission terms are not stored on the organization: Booking owns them in
+`commission_rules` (below).
 
 ### organization_members
 
@@ -272,3 +274,17 @@ Implemented as `payment.payment_intents` (migrations `000001`, `000002`).
 - Valid booking-state transitions enforced by application logic and tested.
 - PostgreSQL exclusion constraint on `booking.court_occupancies` prevents overlapping active blocks and bookings for the same court.
 - Tenant repository methods require organization context for owner/staff operations.
+
+### commission_rules (Booking)
+
+Platform commission for online bookings. Details: `docs/tasks/commission.md`.
+
+- `id`, `scope`: `PLATFORM`, `ORGANIZATION` or `VENUE`; one rule per target
+- `organization_id` (ORGANIZATION) or `venue_id` (VENUE)
+- `rate_bps` (0..10000), `fixed_fee_vnd`, `min_fee_vnd`, `max_fee_vnd` (nullable cap)
+- `note`, `version` (optimistic lock), `created_by`, `updated_by`, timestamps
+- `commission_rule_changes`: every upsert and delete with the full rule and actor
+
+A hold resolves VENUE > ORGANIZATION > PLATFORM and stores
+`bookings.platform_fee_vnd`, `bookings.venue_receivable_vnd` and
+`bookings.commission_snapshot` (rule ID, scope, version, terms).

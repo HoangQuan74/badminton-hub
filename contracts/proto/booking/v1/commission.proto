@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package badminton.booking.v1;
+
+option go_package = "github.com/kainguyen/badminton-hub/contracts/gen/booking/v1;bookingv1";
+
+// BookingCommissionService owns the platform commission rules. Each online
+// hold resolves the most specific rule (VENUE, then ORGANIZATION, then
+// PLATFORM) and snapshots it with the platform fee and venue receivable, so
+// later rule changes never touch existing bookings.
+//
+// fee = round_half_up(amount * rate_bps / 10000) + fixed_fee_vnd, then capped
+// by max_fee_vnd (when set), raised to min_fee_vnd, and never above amount.
+service BookingCommissionService {
+  // Platform admins (Admin Gateway context with an admin snapshot).
+  rpc ListCommissionRules(ListCommissionRulesRequest) returns (CommissionRulesResponse);
+  // Creates (version 0) or replaces the rule of one target; a stale version
+  // answers ABORTED with reason VERSION_CONFLICT.
+  rpc UpsertCommissionRule(UpsertCommissionRuleRequest) returns (CommissionRuleResponse);
+  // Removes an ORGANIZATION or VENUE override; the PLATFORM rule stays.
+  rpc DeleteCommissionRule(DeleteCommissionRuleRequest) returns (DeleteCommissionRuleResponse);
+  rpc PreviewCommission(PreviewCommissionRequest) returns (CommissionPreviewResponse);
+
+  // Owners and staff of the venue (User Gateway context with a snapshot).
+  rpc GetVenueCommission(GetVenueCommissionRequest) returns (CommissionRuleResponse);
+}
+
+message CommissionRule {
+  string id = 1;
+  string scope = 2;             // PLATFORM, ORGANIZATION or VENUE
+  string organization_id = 3;   // ORGANIZATION scope
+  string venue_id = 4;          // VENUE scope
+  int32 rate_bps = 5;           // 0..10000; 500 = 5%
+  int64 fixed_fee_vnd = 6;      // added per booking
+  int64 min_fee_vnd = 7;
+  bool has_max_fee = 8;
+  int64 max_fee_vnd = 9;        // cap, meaningful when has_max_fee
+  string note = 10;
+  int32 version = 11;
+  string updated_by = 12;
+  string updated_at = 13;       // RFC 3339 UTC
+}
+
+message ListCommissionRulesRequest {}
+
+message CommissionRulesResponse { repeated CommissionRule items = 1; }
+
+message UpsertCommissionRuleRequest {
+  string scope = 1;
+  string organization_id = 2;
+  string venue_id = 3;
+  int32 rate_bps = 4;
+  int64 fixed_fee_vnd = 5;
+  int64 min_fee_vnd = 6;
+  bool has_max_fee = 7;
+  int64 max_fee_vnd = 8;
+  string note = 9;
+  int32 version = 10;           // 0 creates; otherwise the version being replaced
+}
+
+message CommissionRuleResponse { CommissionRule rule = 1; }
+
+message DeleteCommissionRuleRequest {
+  string rule_id = 1;
+  int32 version = 2;
+}
+
+message DeleteCommissionRuleResponse {}
+
+message PreviewCommissionRequest {
+  string organization_id = 1;   // optional
+  string venue_id = 2;          // optional
+  int64 amount_vnd = 3;
+}
+
+message CommissionPreviewResponse {
+  CommissionRule rule = 1;      // the rule that would apply
+  int64 amount_vnd = 2;
+  int64 platform_fee_vnd = 3;
+  int64 venue_receivable_vnd = 4;
+}
+
+message GetVenueCommissionRequest { string venue_id = 1; }

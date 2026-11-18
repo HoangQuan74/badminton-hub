@@ -71,6 +71,9 @@ message Booking {
   repeated PriceLine price_lines = 15;
   string cancellation_policy_code = 16;
   string created_at = 17;
+  // Commission snapshot taken at hold creation (0 / total for older bookings).
+  int64 platform_fee_vnd = 18;
+  int64 venue_receivable_vnd = 19;
 }
 
 message BookingResponse { Booking booking = 1; }

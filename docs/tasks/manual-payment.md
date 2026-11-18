@@ -101,7 +101,7 @@ Mã lỗi: `PAYMENT_ACCOUNT_NOT_CONFIGURED`, `BOOKING_NOT_PAYABLE`,
 
 ## Chưa làm
 
-- Hoa hồng nền tảng (5.6): tiền chuyển thẳng cho sân, sẽ tính khi làm payout.
+- Thu hoa hồng nền tảng: phí đã tính và lưu trên booking (5.6, `commission.md`); thu khi làm payout.
 - Cổng online/mock có callback ký (5.7) và các event `payment.*`.
 - Quyền staff sửa tài khoản nhận tiền (chờ phần permission).
 - Báo khách/sân khi có quyết định (mục 8); hiện khách thấy khi mở trang booking.

@@ -23,6 +23,8 @@ type Config struct {
 	// Optional service callers: Cron (ExpireHolds) and Payment (payment RPCs).
 	CronContextSecret    string `env:"BOOKING_CRON_CONTEXT_SECRET"`
 	PaymentContextSecret string `env:"BOOKING_PAYMENT_CONTEXT_SECRET"`
+	// Optional: Admin Gateway context for the commission rule RPCs.
+	AdminContextSecret string `env:"BOOKING_ADMIN_CONTEXT_SECRET"`
 	// Empty brokers disable the relay; events stay pending in the outbox.
 	KafkaBrokers       []string      `env:"BOOKING_KAFKA_BROKERS" envSeparator:","`
 	KafkaClientID      string        `env:"BOOKING_KAFKA_CLIENT_ID" envDefault:"badminton-hub-booking"`
@@ -41,7 +43,7 @@ func Load() (Config, error) {
 	if cfg.GatewayContextSecret == cfg.CatalogContextSecret {
 		return Config{}, bookingException.ErrContextSecretReused
 	}
-	for _, optional := range []string{cfg.CronContextSecret, cfg.PaymentContextSecret} {
+	for _, optional := range []string{cfg.CronContextSecret, cfg.PaymentContextSecret, cfg.AdminContextSecret} {
 		if optional != "" && (len(optional) < 32 || optional == cfg.GatewayContextSecret || optional == cfg.CatalogContextSecret) {
 			return Config{}, bookingException.ErrContextSecretReused
 		}

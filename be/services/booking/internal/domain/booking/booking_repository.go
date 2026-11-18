@@ -57,3 +57,8 @@ type CatalogPricing interface {
 	QuotePrice(ctx context.Context, courtID, localDate string, startMinute, endMinute int32) (model.PriceQuote, error)
 	ListPricedSlots(ctx context.Context, venueIDs []string, localDate string, durationMinutes, fromMinute, toMinute int32) ([]model.VenueSlots, error)
 }
+
+// CommissionResolver returns the commission rule that applies to a venue.
+type CommissionResolver interface {
+	Resolve(ctx context.Context, organizationID, venueID string) (model.CommissionRule, error)
+}

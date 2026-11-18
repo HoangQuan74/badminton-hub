@@ -238,13 +238,19 @@ Design and decisions: `docs/tasks/venue-schedule-pricing.md`.
   5 MiB) are stored in the `payment` schema; include it in backups. Booking
   publishes `booking.confirmed.v1` from its outbox when `BOOKING_KAFKA_BROKERS`
   is set. Monitor payments with `booking_sync = 'PENDING'`.
+- **Commission rules.** Booking owns them (`docs/tasks/commission.md`). The
+  Admin Gateway serves `/api/v1/admin/commission-rules` only when
+  `ADMIN_GATEWAY_BOOKING_CONTEXT_SECRET` (= `BOOKING_ADMIN_CONTEXT_SECRET`) is
+  set; it then needs `ADMIN_GATEWAY_JWT_SECRET` (= `IDENTITY_JWT_SECRET`) and
+  `ADMIN_GATEWAY_BOOKING_GRPC_TARGET`. Migration `000004` seeds a 5% PLATFORM
+  rule; change it from the admin portal.
 - **Venue publication.** Owners submit DRAFT venues; platform admins publish
   or return them in the admin portal (`/api/v1/admin/venues`).
 - **End-to-end check** without Docker, against any disposable PostgreSQL 17:
 
   ```bash
   E2E_POSTGRES_URL='postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable' \
-    be/tests/e2e/booking/court_blocks.sh   # also: booking_flow.sh, manual_payment.sh
+    be/tests/e2e/booking/court_blocks.sh   # also: booking_flow.sh, manual_payment.sh, commission.sh
   ```
 
 ### Local fixtures and storage

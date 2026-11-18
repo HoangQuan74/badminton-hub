@@ -50,6 +50,20 @@ func (c *catalogStub) ListPricedSlots(context.Context, []string, string, int32, 
 	return result, nil
 }
 
+// commissionStub charges 10% plus 1,000 VND on every venue.
+type commissionStub struct {
+	err   error
+	calls []string
+}
+
+func (c *commissionStub) Resolve(_ context.Context, organizationID, venueID string) (model.CommissionRule, error) {
+	c.calls = append(c.calls, organizationID+"/"+venueID)
+	if c.err != nil {
+		return model.CommissionRule{}, c.err
+	}
+	return model.CommissionRule{ID: "rule-venue", Scope: "VENUE", VenueID: venueID, RateBPS: 1000, FixedFeeVND: 1000, Version: 3}, nil
+}
+
 type bookingRepositoryStub struct {
 	created     []bookingDomain.CreateHoldParams
 	createErr   error
@@ -156,7 +170,7 @@ func TestCreateHoldValidationAndSnapshot(t *testing.T) {
 				test.placement(&placement)
 			}
 			repository := &bookingRepositoryStub{createErr: test.repoErr}
-			service := bookingDomain.NewService(repository, &catalogStub{placement: placement, quoteErr: test.quoteErr}, 5*time.Minute, func() string { return "booking-id" }).
+			service := bookingDomain.NewService(repository, &catalogStub{placement: placement, quoteErr: test.quoteErr}, &commissionStub{}, 5*time.Minute, func() string { return "booking-id" }).
 				WithClock(func() time.Time { return bookingNow })
 			input := holdInput()
 			if test.change != nil {
@@ -175,6 +189,12 @@ func TestCreateHoldValidationAndSnapshot(t *testing.T) {
 				booking.StartsAt.Format(time.RFC3339) != "2026-12-02T03:00:00Z" || string(params.PricingSnapshot) == "" || params.RequestHash == "" {
 				t.Fatalf("booking=%+v params=%+v", booking, params)
 			}
+			// 10% of 150,000 + 1,000 flat, snapshotted with the rule version.
+			stored := params.Booking
+			if stored.PlatformFeeVND != 16_000 || stored.VenueReceivableVND != 134_000 || stored.Commission == nil ||
+				stored.Commission.RuleID != "rule-venue" || stored.Commission.Version != 3 || stored.Commission.RateBPS != 1000 {
+				t.Fatalf("commission=%+v fee=%d receivable=%d", stored.Commission, stored.PlatformFeeVND, stored.VenueReceivableVND)
+			}
 		})
 	}
 }
@@ -191,7 +211,7 @@ func TestAvailabilityRemovesOccupiedAndPastSlots(t *testing.T) {
 		slot("b", 600), // other court, free
 	}}}}
 	repository := &bookingRepositoryStub{occupancies: []model.Occupancy{{VenueID: "venue", CourtID: "a", StartsAt: date.Add(600 * time.Minute), EndsAt: date.Add(660 * time.Minute)}}}
-	service := bookingDomain.NewService(repository, catalog, 0, nil).WithClock(func() time.Time { return bookingNow })
+	service := bookingDomain.NewService(repository, catalog, &commissionStub{}, 0, nil).WithClock(func() time.Time { return bookingNow })
 
 	result, err := service.GetAvailability(context.Background(), "venue", "2026-12-02", 60)
 	if err != nil || len(result.Slots) != 2 || result.Slots[0].StartMinute != 660 || result.Slots[1].CourtID != "b" {
@@ -217,7 +237,7 @@ func TestListMyBookingsPagesWithCursor(t *testing.T) {
 	created := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	items := []model.Booking{{ID: "3", CreatedAt: created.Add(3 * time.Second)}, {ID: "2", CreatedAt: created.Add(2 * time.Second)}, {ID: "1", CreatedAt: created.Add(time.Second)}}
 	repository := &bookingRepositoryStub{listItems: items}
-	service := bookingDomain.NewService(repository, &catalogStub{}, 0, nil)
+	service := bookingDomain.NewService(repository, &catalogStub{}, &commissionStub{}, 0, nil)
 	actor := model.Actor{ID: "customer"}
 
 	page, next, err := service.ListMyBookings(context.Background(), actor, 2, "")

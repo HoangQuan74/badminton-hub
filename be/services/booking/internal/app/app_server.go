@@ -18,13 +18,16 @@ import (
 	catalogClient "github.com/kainguyen/badminton-hub/be/services/booking/internal/client/catalog"
 	blockDomain "github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/block"
 	bookingDomain "github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/booking"
+	commissionDomain "github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/commission"
 	"github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/outbox"
 	kafkaMessaging "github.com/kainguyen/badminton-hub/be/services/booking/internal/messaging/kafka"
 	blockPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/block"
 	bookingPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/booking"
+	commissionPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/commission"
 	outboxPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/outbox"
 	blockGRPC "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/block"
 	bookingGRPC "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/booking"
+	commissionGRPC "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/commission"
 	grpcHelper "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/helper"
 	bookingV1 "github.com/kainguyen/badminton-hub/contracts/gen/booking/v1"
 	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
@@ -76,13 +79,19 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	directory := catalogClient.NewCourtDirectory(catalogV2.NewCatalogScheduleServiceClient(s.catalog), catalogCodec, s.config.DependencyTimeout)
 	blocks := blockDomain.NewService(blockPostgres.NewRepository(s.pool), directory, uuid.NewString)
-	bookings := bookingDomain.NewService(bookingPostgres.NewRepository(s.pool), directory, s.config.HoldTTL, uuid.NewString)
+	commissions := commissionDomain.NewService(commissionPostgres.NewRepository(s.pool), uuid.NewString)
+	bookings := bookingDomain.NewService(bookingPostgres.NewRepository(s.pool), directory, commissions, s.config.HoldTTL, uuid.NewString)
 	authorizer := grpcHelper.NewAuthorizer()
 	blockServer := blockGRPC.NewBlockServer(blocks, authorizer)
 	bookingServer := bookingGRPC.NewBookingServer(bookings, authorizer)
+	commissionServer := commissionGRPC.NewCommissionServer(commissions, authorizer)
 
 	codecs := []*authcontext.Codec{s.gateway}
-	for _, caller := range []struct{ secret, issuer string }{{s.config.CronContextSecret, platformService.Cron}, {s.config.PaymentContextSecret, platformService.Payment}} {
+	for _, caller := range []struct{ secret, issuer string }{
+		{s.config.CronContextSecret, platformService.Cron},
+		{s.config.PaymentContextSecret, platformService.Payment},
+		{s.config.AdminContextSecret, platformService.AdminGateway},
+	} {
 		if caller.secret == "" {
 			continue
 		}
@@ -99,6 +108,7 @@ func (s *Server) Run(ctx context.Context) error {
 		func(registrar *grpc.Server) {
 			bookingV1.RegisterBookingBlockServiceServer(registrar, blockServer)
 			bookingV1.RegisterBookingServiceServer(registrar, bookingServer)
+			bookingV1.RegisterBookingCommissionServiceServer(registrar, commissionServer)
 		},
 		s.config.ShutdownTimeout,
 		grpcServer.Options{UnaryInterceptors: []grpc.UnaryServerInterceptor{authcontext.UnaryServerInterceptor(codecs...)}},

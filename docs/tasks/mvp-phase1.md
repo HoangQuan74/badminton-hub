@@ -82,7 +82,7 @@ tài khoản của sân; owner/staff của tenant đối chiếu sao kê và duy
 | 5.3 | Khách gửi ảnh bằng chứng → `PAYMENT_REVIEW`, giữ sân tới khi duyệt hoặc tới giờ chơi; hold đã hết hạn thì không gửi được | ✅ |
 | 5.4 | Owner/staff duyệt → `CONFIRMED` + outbox `booking.confirmed.v1` trong cùng transaction; duyệt lặp chỉ xác nhận một lần; Booking tạm lỗi thì Cron gửi lại | ✅ |
 | 5.5 | Từ chối (bắt buộc ghi lý do) → `PAYMENT_FAILED` và trả slot | ✅ |
-| 5.6 | Tính hoa hồng nền tảng và phần venue được nhận | ⬜ Để sau: tiền chuyển thẳng cho sân, hoa hồng sẽ thu khi làm payout (9.3) |
+| 5.6 | Tính hoa hồng nền tảng và phần venue được nhận. Admin cấu hình theo nền tảng / tổ chức / venue (tỉ lệ, phí cố định, tối thiểu, tối đa); chốt lúc giữ sân. Chi tiết: `docs/tasks/commission.md` | ✅ Tính và lưu; thu khi làm payout (9.3) |
 | 5.7 | Cổng thanh toán online/mock: màn hình giả lập, callback có chữ ký, idempotent | ⬜ Sau chuyển khoản thủ công |
 
 ## 6. Huỷ sân và hoàn tiền

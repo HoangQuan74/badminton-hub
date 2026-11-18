@@ -52,6 +52,10 @@ type Booking struct {
 	PriceLines             []PriceLine
 	CancellationPolicyCode string
 	CreatedAt              time.Time
+	PlatformFeeVND         int64
+	VenueReceivableVND     int64
+	// Nil on bookings created before commissions existed.
+	Commission *CommissionSnapshot
 }
 
 type PricedSlot struct {

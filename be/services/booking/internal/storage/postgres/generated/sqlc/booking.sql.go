@@ -101,7 +101,8 @@ func (q *Queries) ExpireOverdueHoldsForCourt(ctx context.Context, courtID uuid.U
 
 const getBooking = `-- name: GetBooking :one
 SELECT id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date, start_minute, end_minute,
-       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at
+       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at,
+       platform_fee_vnd, venue_receivable_vnd, commission_snapshot
 FROM booking.bookings WHERE id = $1
 `
 
@@ -124,6 +125,9 @@ type GetBookingRow struct {
 	PricingSnapshot        []byte
 	CancellationPolicyCode string
 	CreatedAt              time.Time
+	PlatformFeeVnd         int64
+	VenueReceivableVnd     int64
+	CommissionSnapshot     []byte
 }
 
 func (q *Queries) GetBooking(ctx context.Context, id uuid.UUID) (GetBookingRow, error) {
@@ -148,6 +152,9 @@ func (q *Queries) GetBooking(ctx context.Context, id uuid.UUID) (GetBookingRow, 
 		&i.PricingSnapshot,
 		&i.CancellationPolicyCode,
 		&i.CreatedAt,
+		&i.PlatformFeeVnd,
+		&i.VenueReceivableVnd,
+		&i.CommissionSnapshot,
 	)
 	return i, err
 }
@@ -156,12 +163,13 @@ const insertBooking = `-- name: InsertBooking :exec
 INSERT INTO booking.bookings (
     id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date,
     start_minute, end_minute, starts_at, ends_at, hold_expires_at, base_amount_vnd, total_amount_vnd,
-    pricing_snapshot, cancellation_policy_code, created_by
+    pricing_snapshot, cancellation_policy_code, created_by, platform_fee_vnd, venue_receivable_vnd, commission_snapshot
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13,
     $14, $15, $16, $17,
-    $18, $19
+    $18, $19, $20, $21,
+    $22
 )
 `
 
@@ -185,6 +193,9 @@ type InsertBookingParams struct {
 	PricingSnapshot        []byte
 	CancellationPolicyCode string
 	CreatedBy              uuid.UUID
+	PlatformFeeVnd         int64
+	VenueReceivableVnd     int64
+	CommissionSnapshot     []byte
 }
 
 func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) error {
@@ -208,6 +219,9 @@ func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) er
 		arg.PricingSnapshot,
 		arg.CancellationPolicyCode,
 		arg.CreatedBy,
+		arg.PlatformFeeVnd,
+		arg.VenueReceivableVnd,
+		arg.CommissionSnapshot,
 	)
 	return err
 }
@@ -320,7 +334,8 @@ func (q *Queries) ListActiveOccupanciesForVenues(ctx context.Context, arg ListAc
 
 const listCustomerBookings = `-- name: ListCustomerBookings :many
 SELECT id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date, start_minute, end_minute,
-       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at
+       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at,
+       platform_fee_vnd, venue_receivable_vnd, commission_snapshot
 FROM booking.bookings
 WHERE customer_id = $1
   AND ($2::timestamptz IS NULL
@@ -355,6 +370,9 @@ type ListCustomerBookingsRow struct {
 	PricingSnapshot        []byte
 	CancellationPolicyCode string
 	CreatedAt              time.Time
+	PlatformFeeVnd         int64
+	VenueReceivableVnd     int64
+	CommissionSnapshot     []byte
 }
 
 // Keyset pagination on (created_at, id) descending.
@@ -391,6 +409,9 @@ func (q *Queries) ListCustomerBookings(ctx context.Context, arg ListCustomerBook
 			&i.PricingSnapshot,
 			&i.CancellationPolicyCode,
 			&i.CreatedAt,
+			&i.PlatformFeeVnd,
+			&i.VenueReceivableVnd,
+			&i.CommissionSnapshot,
 		); err != nil {
 			return nil, err
 		}
@@ -404,7 +425,8 @@ func (q *Queries) ListCustomerBookings(ctx context.Context, arg ListCustomerBook
 
 const lockBooking = `-- name: LockBooking :one
 SELECT id, organization_id, venue_id, court_id, customer_id, source, status, timezone, local_date, start_minute, end_minute,
-       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at
+       starts_at, ends_at, hold_expires_at, total_amount_vnd, pricing_snapshot, cancellation_policy_code, created_at,
+       platform_fee_vnd, venue_receivable_vnd, commission_snapshot
 FROM booking.bookings WHERE id = $1
 FOR UPDATE
 `
@@ -428,6 +450,9 @@ type LockBookingRow struct {
 	PricingSnapshot        []byte
 	CancellationPolicyCode string
 	CreatedAt              time.Time
+	PlatformFeeVnd         int64
+	VenueReceivableVnd     int64
+	CommissionSnapshot     []byte
 }
 
 func (q *Queries) LockBooking(ctx context.Context, id uuid.UUID) (LockBookingRow, error) {
@@ -452,6 +477,9 @@ func (q *Queries) LockBooking(ctx context.Context, id uuid.UUID) (LockBookingRow
 		&i.PricingSnapshot,
 		&i.CancellationPolicyCode,
 		&i.CreatedAt,
+		&i.PlatformFeeVnd,
+		&i.VenueReceivableVnd,
+		&i.CommissionSnapshot,
 	)
 	return i, err
 }

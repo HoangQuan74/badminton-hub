@@ -280,8 +280,11 @@ type Booking struct {
 	PriceLines             []*PriceLine           `protobuf:"bytes,15,rep,name=price_lines,json=priceLines,proto3" json:"price_lines,omitempty"`
 	CancellationPolicyCode string                 `protobuf:"bytes,16,opt,name=cancellation_policy_code,json=cancellationPolicyCode,proto3" json:"cancellation_policy_code,omitempty"`
 	CreatedAt              string                 `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Commission snapshot taken at hold creation (0 / total for older bookings).
+	PlatformFeeVnd     int64 `protobuf:"varint,18,opt,name=platform_fee_vnd,json=platformFeeVnd,proto3" json:"platform_fee_vnd,omitempty"`
+	VenueReceivableVnd int64 `protobuf:"varint,19,opt,name=venue_receivable_vnd,json=venueReceivableVnd,proto3" json:"venue_receivable_vnd,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Booking) Reset() {
@@ -431,6 +434,20 @@ func (x *Booking) GetCreatedAt() string {
 		return x.CreatedAt
 	}
 	return ""
+}
+
+func (x *Booking) GetPlatformFeeVnd() int64 {
+	if x != nil {
+		return x.PlatformFeeVnd
+	}
+	return 0
+}
+
+func (x *Booking) GetVenueReceivableVnd() int64 {
+	if x != nil {
+		return x.VenueReceivableVnd
+	}
+	return 0
 }
 
 type BookingResponse struct {
@@ -1294,7 +1311,7 @@ const file_booking_v1_booking_proto_rawDesc = "" +
 	"end_minute\x18\x02 \x01(\x05R\tendMinute\x12+\n" +
 	"\x12price_per_hour_vnd\x18\x03 \x01(\x03R\x0fpricePerHourVnd\x12\x1d\n" +
 	"\n" +
-	"amount_vnd\x18\x04 \x01(\x03R\tamountVnd\"\xc8\x04\n" +
+	"amount_vnd\x18\x04 \x01(\x03R\tamountVnd\"\xa4\x05\n" +
 	"\aBooking\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bcourt_id\x18\x02 \x01(\tR\acourtId\x12\x19\n" +
@@ -1317,7 +1334,9 @@ const file_booking_v1_booking_proto_rawDesc = "" +
 	"priceLines\x128\n" +
 	"\x18cancellation_policy_code\x18\x10 \x01(\tR\x16cancellationPolicyCode\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x11 \x01(\tR\tcreatedAt\"J\n" +
+	"created_at\x18\x11 \x01(\tR\tcreatedAt\x12(\n" +
+	"\x10platform_fee_vnd\x18\x12 \x01(\x03R\x0eplatformFeeVnd\x120\n" +
+	"\x14venue_receivable_vnd\x18\x13 \x01(\x03R\x12venueReceivableVnd\"J\n" +
 	"\x0fBookingResponse\x127\n" +
 	"\abooking\x18\x01 \x01(\v2\x1d.badminton.booking.v1.BookingR\abooking\"l\n" +
 	"\x14ListBookingsResponse\x123\n" +

@@ -14,7 +14,7 @@ import (
 
 func paymentService(stored model.Booking) (*bookingDomain.Service, *bookingRepositoryStub) {
 	repository := &bookingRepositoryStub{stored: stored}
-	service := bookingDomain.NewService(repository, &catalogStub{}, 0, func() string { return "00000000-0000-4000-8000-0000000000e1" }).
+	service := bookingDomain.NewService(repository, &catalogStub{}, &commissionStub{}, 0, func() string { return "00000000-0000-4000-8000-0000000000e1" }).
 		WithClock(func() time.Time { return bookingNow })
 	return service, repository
 }

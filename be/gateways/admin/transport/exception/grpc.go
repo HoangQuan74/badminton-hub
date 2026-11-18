@@ -2,13 +2,22 @@ package exception
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-type ErrorConfig struct{ NotFoundCode, AlreadyExistsCode, FailedPreconditionCode string }
+type ErrorConfig struct {
+	NotFoundCode, AlreadyExistsCode, FailedPreconditionCode string
+	UnavailableCode                                         string
+	// ReasonDomain and Reasons allowlist ErrorInfo reasons that become the
+	// public error code; anything else keeps the generic code.
+	ReasonDomain string
+	Reasons      []string
+}
 
 var PermissionErrors = ErrorConfig{NotFoundCode: "PERMISSION_NOT_FOUND", AlreadyExistsCode: "PERMISSION_ALREADY_EXISTS"}
 
@@ -48,8 +57,29 @@ func WriteGRPC(c *gin.Context, value any, err error, successStatus int, configs 
 		}
 	case codes.Unimplemented:
 		httpStatus, apiCode = http.StatusNotImplemented, "FEATURE_NOT_IMPLEMENTED"
+	case codes.Aborted:
+		httpStatus, apiCode = http.StatusConflict, "VERSION_CONFLICT"
 	case codes.Unavailable:
 		httpStatus, apiCode = http.StatusBadGateway, "IDENTITY_UNAVAILABLE"
+		if config.UnavailableCode != "" {
+			httpStatus, apiCode = http.StatusServiceUnavailable, config.UnavailableCode
+		}
+	}
+	if reason := allowedReason(err, config); reason != "" {
+		apiCode = reason
 	}
 	c.JSON(httpStatus, gin.H{"error": gin.H{"code": apiCode, "message": err.Error()}})
+}
+
+func allowedReason(err error, config ErrorConfig) string {
+	if config.ReasonDomain == "" {
+		return ""
+	}
+	for _, detail := range status.Convert(err).Details() {
+		info, ok := detail.(*errdetails.ErrorInfo)
+		if ok && info.GetDomain() == config.ReasonDomain && slices.Contains(config.Reasons, info.GetReason()) {
+			return info.GetReason()
+		}
+	}
+	return ""
 }

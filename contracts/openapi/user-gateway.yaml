@@ -1047,6 +1047,38 @@ paths:
       responses:
         '200': {description: The customer's evidence image., content: {image/*: {schema: {type: string, format: binary}}}}
         '404': {description: FILE_NOT_FOUND}
+  /api/v1/tenant/venues/{venue_id}/commission:
+    parameters: [{$ref: '#/components/parameters/VenueId'}]
+    get:
+      operationId: getVenueCommission
+      tags: [Payment]
+      x-implementation-status: implemented
+      security: [{bearerAuth: []}]
+      description: >-
+        The platform commission rule that applies to new online bookings of the
+        venue (most specific of VENUE, ORGANIZATION, PLATFORM), for its owner and
+        staff. Rule IDs and admin notes are not exposed. Booking snapshots the
+        rule at hold creation, so changes never apply to existing bookings.
+      responses:
+        '200':
+          description: Effective commission.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  commission:
+                    type: object
+                    properties:
+                      scope: {type: string, enum: [PLATFORM, ORGANIZATION, VENUE]}
+                      rate_bps: {type: integer, description: Basis points; 500 = 5%.}
+                      fixed_fee_vnd: {type: integer, format: int64}
+                      min_fee_vnd: {type: integer, format: int64}
+                      max_fee_vnd: {type: integer, format: int64, nullable: true}
+                      updated_at: {type: string, format: date-time}
+        '401': {description: UNAUTHORIZED}
+        '403': {description: FORBIDDEN}
+        '503': {description: DEPENDENCY_UNAVAILABLE}
   /api/v1/tenant/venues/{venue_id}/payment-account:
     parameters: [{$ref: '#/components/parameters/VenueId'}]
     get:
