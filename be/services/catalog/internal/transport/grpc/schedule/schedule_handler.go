@@ -156,3 +156,31 @@ func (s *ScheduleServer) GetCourtPlacement(ctx context.Context, request *catalog
 		VenueStatus:         result.VenueStatus,
 	}, nil
 }
+
+func (s *ScheduleServer) ListPricedSlots(ctx context.Context, request *catalogV2.ListPricedSlotsRequest) (*catalogV2.ListPricedSlotsResponse, error) {
+	if err := s.authorizer.RequireServiceCaller(ctx, platformService.Booking); err != nil {
+		return nil, err
+	}
+	items, err := s.pricing.ListPricedSlots(ctx, pricing.SlotQuery{
+		VenueIDs:        request.GetVenueIds(),
+		LocalDate:       request.GetLocalDate(),
+		DurationMinutes: request.GetDurationMinutes(),
+		FromMinute:      request.GetFromMinute(),
+		ToMinute:        request.GetToMinute(),
+	})
+	if err != nil {
+		return nil, catalogException.MapScheduleError(err)
+	}
+	response := &catalogV2.ListPricedSlotsResponse{Items: make([]*catalogV2.VenueSlots, 0, len(items))}
+	for _, item := range items {
+		venue := &catalogV2.VenueSlots{VenueId: item.VenueID, Timezone: item.Timezone, LocalDate: item.LocalDate, Slots: make([]*catalogV2.PricedSlot, 0, len(item.Slots))}
+		for _, slot := range item.Slots {
+			venue.Slots = append(venue.Slots, &catalogV2.PricedSlot{
+				CourtId: slot.CourtID, CourtName: slot.CourtName, StartMinute: slot.StartMinute, EndMinute: slot.EndMinute,
+				StartsAt: formatTime(slot.StartsAt), EndsAt: formatTime(slot.EndsAt), TotalVnd: slot.TotalVND,
+			})
+		}
+		response.Items = append(response.Items, venue)
+	}
+	return response, nil
+}

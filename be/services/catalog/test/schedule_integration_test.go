@@ -265,3 +265,61 @@ func TestPricingRulesAndQuote(t *testing.T) {
 		t.Fatalf("booking quote=%+v err=%v", booking, err)
 	}
 }
+
+func TestListPricedSlots(t *testing.T) {
+	f := newScheduleFixture(t)
+	ctx := context.Background()
+	f.project(t, "Asia/Ho_Chi_Minh", "PUBLISHED", 1)
+	courtA, err := f.courts.CreateCourt(ctx, courtDomain.CreateCourtParams{OrganizationID: f.organization, VenueID: f.venue, Name: "A", SlotIntervalMinutes: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.courts.CreateCourt(ctx, courtDomain.CreateCourtParams{OrganizationID: f.organization, VenueID: f.venue, Name: "B", SlotIntervalMinutes: 30}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.schedules.ReplaceOperatingHours(ctx, f.owner, f.venue, 0, []model.OperatingDay{{DayOfWeek: 3, OpensMinute: 360, ClosesMinute: 600}}); err != nil {
+		t.Fatal(err)
+	}
+	// Price only 06:00-09:00 so the last hour is unpriced and must be omitted.
+	if _, err := f.pricing.ReplacePricingRules(ctx, f.owner, f.venue, 0, []model.PricingRule{{DayType: "WEEKDAY", StartMinute: 360, EndMinute: 540, PricePerHourVND: 80_000}}); err != nil {
+		t.Fatal(err)
+	}
+
+	unknown := uuid.NewString()
+	items, err := f.pricing.ListPricedSlots(ctx, pricing.SlotQuery{VenueIDs: []string{f.venue, unknown}, LocalDate: "2026-12-09", DurationMinutes: 60})
+	if err != nil || len(items) != 1 || items[0].VenueID != f.venue {
+		t.Fatalf("items=%+v err=%v", items, err)
+	}
+	perCourt := map[string]int{}
+	for _, slot := range items[0].Slots {
+		perCourt[slot.CourtName]++
+		if slot.TotalVND != 80_000 || slot.EndMinute-slot.StartMinute != 60 || slot.EndMinute > 540 {
+			t.Fatalf("slot=%+v", slot)
+		}
+	}
+	// Court A (60-min interval): 06,07,08. Court B (30-min interval): 06:00..08:00 every 30 minutes = 5.
+	if perCourt["A"] != 3 || perCourt["B"] != 5 {
+		t.Fatalf("per court=%v", perCourt)
+	}
+	if items[0].Slots[0].StartsAt.Format(time.RFC3339) != "2026-12-08T23:00:00Z" {
+		t.Fatalf("first slot utc=%s", items[0].Slots[0].StartsAt)
+	}
+
+	window, err := f.pricing.ListPricedSlots(ctx, pricing.SlotQuery{VenueIDs: []string{f.venue}, LocalDate: "2026-12-09", FromMinute: 420, ToMinute: 480})
+	if err != nil || len(window[0].Slots) != 3 { // A 07-08; B 07:00-07:30, 07:30-08:00
+		t.Fatalf("window=%+v err=%v", window, err)
+	}
+	if odd, err := f.pricing.ListPricedSlots(ctx, pricing.SlotQuery{VenueIDs: []string{f.venue}, LocalDate: "2026-12-09", DurationMinutes: 90}); err != nil || len(odd[0].Slots) == 0 || odd[0].Slots[0].CourtID == courtA.ID {
+		t.Fatalf("90-minute slots must skip the 60-minute court: %+v err=%v", odd, err)
+	}
+	if closed, err := f.pricing.ListPricedSlots(ctx, pricing.SlotQuery{VenueIDs: []string{f.venue}, LocalDate: "2026-12-10"}); err != nil || len(closed[0].Slots) != 0 {
+		t.Fatalf("closed day=%+v err=%v", closed, err)
+	}
+	f.project(t, "Asia/Ho_Chi_Minh", "DRAFT", 2)
+	if hidden, err := f.pricing.ListPricedSlots(ctx, pricing.SlotQuery{VenueIDs: []string{f.venue}, LocalDate: "2026-12-09"}); err != nil || len(hidden) != 0 {
+		t.Fatalf("unpublished venue=%+v err=%v", hidden, err)
+	}
+	if _, err := f.pricing.ListPricedSlots(ctx, pricing.SlotQuery{LocalDate: "2026-12-09"}); !errors.Is(err, catalogException.ErrInvalidInput) {
+		t.Fatalf("empty venue list err=%v", err)
+	}
+}

@@ -22,16 +22,17 @@ const (
 )
 
 type TenantVenue struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	OrganizationId string                 `protobuf:"bytes,2,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
-	Name           string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Slug           string                 `protobuf:"bytes,4,opt,name=slug,proto3" json:"slug,omitempty"`
-	Address        string                 `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
-	Timezone       string                 `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	Status         string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OrganizationId   string                 `protobuf:"bytes,2,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	Name             string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Slug             string                 `protobuf:"bytes,4,opt,name=slug,proto3" json:"slug,omitempty"`
+	Address          string                 `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
+	Timezone         string                 `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Status           string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
+	OrganizationName string                 `protobuf:"bytes,8,opt,name=organization_name,json=organizationName,proto3" json:"organization_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *TenantVenue) Reset() {
@@ -109,6 +110,13 @@ func (x *TenantVenue) GetTimezone() string {
 func (x *TenantVenue) GetStatus() string {
 	if x != nil {
 		return x.Status
+	}
+	return ""
+}
+
+func (x *TenantVenue) GetOrganizationName() string {
+	if x != nil {
+		return x.OrganizationName
 	}
 	return ""
 }
@@ -701,11 +709,227 @@ func (x *TenantAuthorizeVenueRequest) GetRequireOwner() bool {
 	return false
 }
 
+type TenantSubmitVenueRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	VenueId       string                 `protobuf:"bytes,2,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TenantSubmitVenueRequest) Reset() {
+	*x = TenantSubmitVenueRequest{}
+	mi := &file_identity_v1_venue_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantSubmitVenueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantSubmitVenueRequest) ProtoMessage() {}
+
+func (x *TenantSubmitVenueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_identity_v1_venue_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TenantSubmitVenueRequest.ProtoReflect.Descriptor instead.
+func (*TenantSubmitVenueRequest) Descriptor() ([]byte, []int) {
+	return file_identity_v1_venue_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *TenantSubmitVenueRequest) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *TenantSubmitVenueRequest) GetVenueId() string {
+	if x != nil {
+		return x.VenueId
+	}
+	return ""
+}
+
+type TenantListVenueReviewsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TenantListVenueReviewsRequest) Reset() {
+	*x = TenantListVenueReviewsRequest{}
+	mi := &file_identity_v1_venue_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantListVenueReviewsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantListVenueReviewsRequest) ProtoMessage() {}
+
+func (x *TenantListVenueReviewsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_identity_v1_venue_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TenantListVenueReviewsRequest.ProtoReflect.Descriptor instead.
+func (*TenantListVenueReviewsRequest) Descriptor() ([]byte, []int) {
+	return file_identity_v1_venue_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *TenantListVenueReviewsRequest) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *TenantListVenueReviewsRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+type TenantReviewVenueRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	VenueId       string                 `protobuf:"bytes,2,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	Decision      string                 `protobuf:"bytes,3,opt,name=decision,proto3" json:"decision,omitempty"`
+	Note          string                 `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TenantReviewVenueRequest) Reset() {
+	*x = TenantReviewVenueRequest{}
+	mi := &file_identity_v1_venue_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantReviewVenueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantReviewVenueRequest) ProtoMessage() {}
+
+func (x *TenantReviewVenueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_identity_v1_venue_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TenantReviewVenueRequest.ProtoReflect.Descriptor instead.
+func (*TenantReviewVenueRequest) Descriptor() ([]byte, []int) {
+	return file_identity_v1_venue_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *TenantReviewVenueRequest) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *TenantReviewVenueRequest) GetVenueId() string {
+	if x != nil {
+		return x.VenueId
+	}
+	return ""
+}
+
+func (x *TenantReviewVenueRequest) GetDecision() string {
+	if x != nil {
+		return x.Decision
+	}
+	return ""
+}
+
+func (x *TenantReviewVenueRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type TenantSearchPublicVenuesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TenantSearchPublicVenuesRequest) Reset() {
+	*x = TenantSearchPublicVenuesRequest{}
+	mi := &file_identity_v1_venue_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TenantSearchPublicVenuesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TenantSearchPublicVenuesRequest) ProtoMessage() {}
+
+func (x *TenantSearchPublicVenuesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_identity_v1_venue_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TenantSearchPublicVenuesRequest.ProtoReflect.Descriptor instead.
+func (*TenantSearchPublicVenuesRequest) Descriptor() ([]byte, []int) {
+	return file_identity_v1_venue_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *TenantSearchPublicVenuesRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
 var File_identity_v1_venue_proto protoreflect.FileDescriptor
 
 const file_identity_v1_venue_proto_rawDesc = "" +
 	"\n" +
-	"\x17identity/v1/venue.proto\x12\x15badminton.identity.v1\"\xbc\x01\n" +
+	"\x17identity/v1/venue.proto\x12\x15badminton.identity.v1\"\xe9\x01\n" +
 	"\vTenantVenue\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x12\n" +
@@ -713,7 +937,8 @@ const file_identity_v1_venue_proto_rawDesc = "" +
 	"\x04slug\x18\x04 \x01(\tR\x04slug\x12\x18\n" +
 	"\aaddress\x18\x05 \x01(\tR\aaddress\x12\x1a\n" +
 	"\btimezone\x18\x06 \x01(\tR\btimezone\x12\x16\n" +
-	"\x06status\x18\a \x01(\tR\x06status\"O\n" +
+	"\x06status\x18\a \x01(\tR\x06status\x12+\n" +
+	"\x11organization_name\x18\b \x01(\tR\x10organizationName\"O\n" +
 	"\x13TenantVenueResponse\x128\n" +
 	"\x05venue\x18\x01 \x01(\v2\".badminton.identity.v1.TenantVenueR\x05venue\"P\n" +
 	"\x14TenantVenuesResponse\x128\n" +
@@ -753,7 +978,20 @@ const file_identity_v1_venue_proto_rawDesc = "" +
 	"\x1bTenantAuthorizeVenueRequest\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
 	"\bvenue_id\x18\x02 \x01(\tR\avenueId\x12#\n" +
-	"\rrequire_owner\x18\x03 \x01(\bR\frequireOwner2\x82\b\n" +
+	"\rrequire_owner\x18\x03 \x01(\bR\frequireOwner\"X\n" +
+	"\x18TenantSubmitVenueRequest\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
+	"\bvenue_id\x18\x02 \x01(\tR\avenueId\"Z\n" +
+	"\x1dTenantListVenueReviewsRequest\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"\x88\x01\n" +
+	"\x18TenantReviewVenueRequest\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x19\n" +
+	"\bvenue_id\x18\x02 \x01(\tR\avenueId\x12\x1a\n" +
+	"\bdecision\x18\x03 \x01(\tR\bdecision\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"7\n" +
+	"\x1fTenantSearchPublicVenuesRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query2\xcc\v\n" +
 	"\x14IdentityVenueService\x12u\n" +
 	"\x10ListPublicVenues\x124.badminton.identity.v1.TenantListPublicVenuesRequest\x1a+.badminton.identity.v1.TenantVenuesResponse\x12p\n" +
 	"\x0eGetPublicVenue\x122.badminton.identity.v1.TenantGetPublicVenueRequest\x1a*.badminton.identity.v1.TenantVenueResponse\x12x\n" +
@@ -764,7 +1002,11 @@ const file_identity_v1_venue_proto_rawDesc = "" +
 	"\vCreateVenue\x12/.badminton.identity.v1.TenantCreateVenueRequest\x1a*.badminton.identity.v1.TenantVenueResponse\x12j\n" +
 	"\vUpdateVenue\x12/.badminton.identity.v1.TenantUpdateVenueRequest\x1a*.badminton.identity.v1.TenantVenueResponse\x12l\n" +
 	"\fArchiveVenue\x120.badminton.identity.v1.TenantArchiveVenueRequest\x1a*.badminton.identity.v1.TenantVenueResponse\x12p\n" +
-	"\x0eAuthorizeVenue\x122.badminton.identity.v1.TenantAuthorizeVenueRequest\x1a*.badminton.identity.v1.TenantVenueResponseBIZGgithub.com/kainguyen/badminton-hub/contracts/gen/identity/v1;identityv1b\x06proto3"
+	"\x0eAuthorizeVenue\x122.badminton.identity.v1.TenantAuthorizeVenueRequest\x1a*.badminton.identity.v1.TenantVenueResponse\x12j\n" +
+	"\vSubmitVenue\x12/.badminton.identity.v1.TenantSubmitVenueRequest\x1a*.badminton.identity.v1.TenantVenueResponse\x12u\n" +
+	"\x10ListVenueReviews\x124.badminton.identity.v1.TenantListVenueReviewsRequest\x1a+.badminton.identity.v1.TenantVenuesResponse\x12j\n" +
+	"\vReviewVenue\x12/.badminton.identity.v1.TenantReviewVenueRequest\x1a*.badminton.identity.v1.TenantVenueResponse\x12y\n" +
+	"\x12SearchPublicVenues\x126.badminton.identity.v1.TenantSearchPublicVenuesRequest\x1a+.badminton.identity.v1.TenantVenuesResponseBIZGgithub.com/kainguyen/badminton-hub/contracts/gen/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_identity_v1_venue_proto_rawDescOnce sync.Once
@@ -778,7 +1020,7 @@ func file_identity_v1_venue_proto_rawDescGZIP() []byte {
 	return file_identity_v1_venue_proto_rawDescData
 }
 
-var file_identity_v1_venue_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_identity_v1_venue_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_identity_v1_venue_proto_goTypes = []any{
 	(*TenantVenue)(nil),                     // 0: badminton.identity.v1.TenantVenue
 	(*TenantVenueResponse)(nil),             // 1: badminton.identity.v1.TenantVenueResponse
@@ -792,6 +1034,10 @@ var file_identity_v1_venue_proto_goTypes = []any{
 	(*TenantUpdateVenueRequest)(nil),        // 9: badminton.identity.v1.TenantUpdateVenueRequest
 	(*TenantArchiveVenueRequest)(nil),       // 10: badminton.identity.v1.TenantArchiveVenueRequest
 	(*TenantAuthorizeVenueRequest)(nil),     // 11: badminton.identity.v1.TenantAuthorizeVenueRequest
+	(*TenantSubmitVenueRequest)(nil),        // 12: badminton.identity.v1.TenantSubmitVenueRequest
+	(*TenantListVenueReviewsRequest)(nil),   // 13: badminton.identity.v1.TenantListVenueReviewsRequest
+	(*TenantReviewVenueRequest)(nil),        // 14: badminton.identity.v1.TenantReviewVenueRequest
+	(*TenantSearchPublicVenuesRequest)(nil), // 15: badminton.identity.v1.TenantSearchPublicVenuesRequest
 }
 var file_identity_v1_venue_proto_depIdxs = []int32{
 	0,  // 0: badminton.identity.v1.TenantVenueResponse.venue:type_name -> badminton.identity.v1.TenantVenue
@@ -805,17 +1051,25 @@ var file_identity_v1_venue_proto_depIdxs = []int32{
 	9,  // 8: badminton.identity.v1.IdentityVenueService.UpdateVenue:input_type -> badminton.identity.v1.TenantUpdateVenueRequest
 	10, // 9: badminton.identity.v1.IdentityVenueService.ArchiveVenue:input_type -> badminton.identity.v1.TenantArchiveVenueRequest
 	11, // 10: badminton.identity.v1.IdentityVenueService.AuthorizeVenue:input_type -> badminton.identity.v1.TenantAuthorizeVenueRequest
-	2,  // 11: badminton.identity.v1.IdentityVenueService.ListPublicVenues:output_type -> badminton.identity.v1.TenantVenuesResponse
-	1,  // 12: badminton.identity.v1.IdentityVenueService.GetPublicVenue:output_type -> badminton.identity.v1.TenantVenueResponse
-	1,  // 13: badminton.identity.v1.IdentityVenueService.GetPublicVenueByID:output_type -> badminton.identity.v1.TenantVenueResponse
-	2,  // 14: badminton.identity.v1.IdentityVenueService.ListVenues:output_type -> badminton.identity.v1.TenantVenuesResponse
-	1,  // 15: badminton.identity.v1.IdentityVenueService.GetVenue:output_type -> badminton.identity.v1.TenantVenueResponse
-	1,  // 16: badminton.identity.v1.IdentityVenueService.CreateVenue:output_type -> badminton.identity.v1.TenantVenueResponse
-	1,  // 17: badminton.identity.v1.IdentityVenueService.UpdateVenue:output_type -> badminton.identity.v1.TenantVenueResponse
-	1,  // 18: badminton.identity.v1.IdentityVenueService.ArchiveVenue:output_type -> badminton.identity.v1.TenantVenueResponse
-	1,  // 19: badminton.identity.v1.IdentityVenueService.AuthorizeVenue:output_type -> badminton.identity.v1.TenantVenueResponse
-	11, // [11:20] is the sub-list for method output_type
-	2,  // [2:11] is the sub-list for method input_type
+	12, // 11: badminton.identity.v1.IdentityVenueService.SubmitVenue:input_type -> badminton.identity.v1.TenantSubmitVenueRequest
+	13, // 12: badminton.identity.v1.IdentityVenueService.ListVenueReviews:input_type -> badminton.identity.v1.TenantListVenueReviewsRequest
+	14, // 13: badminton.identity.v1.IdentityVenueService.ReviewVenue:input_type -> badminton.identity.v1.TenantReviewVenueRequest
+	15, // 14: badminton.identity.v1.IdentityVenueService.SearchPublicVenues:input_type -> badminton.identity.v1.TenantSearchPublicVenuesRequest
+	2,  // 15: badminton.identity.v1.IdentityVenueService.ListPublicVenues:output_type -> badminton.identity.v1.TenantVenuesResponse
+	1,  // 16: badminton.identity.v1.IdentityVenueService.GetPublicVenue:output_type -> badminton.identity.v1.TenantVenueResponse
+	1,  // 17: badminton.identity.v1.IdentityVenueService.GetPublicVenueByID:output_type -> badminton.identity.v1.TenantVenueResponse
+	2,  // 18: badminton.identity.v1.IdentityVenueService.ListVenues:output_type -> badminton.identity.v1.TenantVenuesResponse
+	1,  // 19: badminton.identity.v1.IdentityVenueService.GetVenue:output_type -> badminton.identity.v1.TenantVenueResponse
+	1,  // 20: badminton.identity.v1.IdentityVenueService.CreateVenue:output_type -> badminton.identity.v1.TenantVenueResponse
+	1,  // 21: badminton.identity.v1.IdentityVenueService.UpdateVenue:output_type -> badminton.identity.v1.TenantVenueResponse
+	1,  // 22: badminton.identity.v1.IdentityVenueService.ArchiveVenue:output_type -> badminton.identity.v1.TenantVenueResponse
+	1,  // 23: badminton.identity.v1.IdentityVenueService.AuthorizeVenue:output_type -> badminton.identity.v1.TenantVenueResponse
+	1,  // 24: badminton.identity.v1.IdentityVenueService.SubmitVenue:output_type -> badminton.identity.v1.TenantVenueResponse
+	2,  // 25: badminton.identity.v1.IdentityVenueService.ListVenueReviews:output_type -> badminton.identity.v1.TenantVenuesResponse
+	1,  // 26: badminton.identity.v1.IdentityVenueService.ReviewVenue:output_type -> badminton.identity.v1.TenantVenueResponse
+	2,  // 27: badminton.identity.v1.IdentityVenueService.SearchPublicVenues:output_type -> badminton.identity.v1.TenantVenuesResponse
+	15, // [15:28] is the sub-list for method output_type
+	2,  // [2:15] is the sub-list for method input_type
 	2,  // [2:2] is the sub-list for extension type_name
 	2,  // [2:2] is the sub-list for extension extendee
 	0,  // [0:2] is the sub-list for field type_name
@@ -833,7 +1087,7 @@ func file_identity_v1_venue_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_identity_v1_venue_proto_rawDesc), len(file_identity_v1_venue_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

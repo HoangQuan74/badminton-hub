@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package badminton.payment.v1;
+
+option go_package = "github.com/kainguyen/badminton-hub/contracts/gen/payment/v1;paymentv1";
+
+// PaymentService owns payment intents, provider callbacks, refunds and
+// payouts. It never writes booking state: it reads the payable amount from
+// Booking (GetPayableBooking) and publishes payment.succeeded.v1 /
+// payment.failed.v1, which Booking consumes idempotently. MVP providers are
+// simulated. Implementation is scheduled with MVP section 5.
+service PaymentService {
+  rpc CreatePaymentIntent(CreatePaymentIntentRequest) returns (PaymentIntentResponse);
+  rpc GetPaymentIntent(GetPaymentIntentRequest) returns (PaymentIntentResponse);
+  // HandleProviderCallback verifies the provider signature and deduplicates by
+  // provider event ID; duplicates return the stored result.
+  rpc HandleProviderCallback(ProviderCallbackRequest) returns (ProviderCallbackResponse);
+}
+
+message CreatePaymentIntentRequest {
+  string booking_id = 1;
+  string idempotency_key = 2;
+}
+
+message GetPaymentIntentRequest { string payment_intent_id = 1; }
+
+message PaymentIntent {
+  string id = 1;
+  string booking_id = 2;
+  string status = 3;         // REQUIRES_ACTION, SUCCEEDED, FAILED, EXPIRED
+  int64 amount_vnd = 4;
+  string provider = 5;       // MOCK in MVP
+  string checkout_url = 6;
+  string expires_at = 7;
+  string created_at = 8;
+}
+
+message PaymentIntentResponse { PaymentIntent intent = 1; }
+
+message ProviderCallbackRequest {
+  string provider = 1;
+  bytes payload = 2;
+  string signature = 3;
+}
+
+message ProviderCallbackResponse {
+  string payment_intent_id = 1;
+  string status = 2;
+  bool duplicate = 3;
+}

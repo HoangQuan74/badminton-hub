@@ -18,6 +18,7 @@ var (
 	ErrTenantVenueSlugConflict = errors.New("venue slug already exists")
 	ErrTenantSlugConflict      = errors.New("organization slug already exists")
 	ErrTenantStateConflict     = errors.New("organization state does not allow this operation")
+	ErrVenueStateConflict      = errors.New("venue state does not allow this operation")
 )
 
 type TenantFieldViolation struct {

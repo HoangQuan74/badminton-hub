@@ -15,8 +15,11 @@ import (
 	bookingConfig "github.com/kainguyen/badminton-hub/be/services/booking/config"
 	catalogClient "github.com/kainguyen/badminton-hub/be/services/booking/internal/client/catalog"
 	blockDomain "github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/block"
+	bookingDomain "github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/booking"
 	blockPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/block"
+	bookingPostgres "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/booking"
 	blockGRPC "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/block"
+	bookingGRPC "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/booking"
 	grpcHelper "github.com/kainguyen/badminton-hub/be/services/booking/internal/transport/grpc/helper"
 	bookingV1 "github.com/kainguyen/badminton-hub/contracts/gen/booking/v1"
 	catalogV2 "github.com/kainguyen/badminton-hub/contracts/gen/catalog/v2"
@@ -60,14 +63,32 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	directory := catalogClient.NewCourtDirectory(catalogV2.NewCatalogScheduleServiceClient(s.catalog), catalogCodec, s.config.DependencyTimeout)
 	blocks := blockDomain.NewService(blockPostgres.NewRepository(s.pool), directory, uuid.NewString)
-	server := blockGRPC.NewBlockServer(blocks, grpcHelper.NewAuthorizer())
+	bookings := bookingDomain.NewService(bookingPostgres.NewRepository(s.pool), directory, s.config.HoldTTL, uuid.NewString)
+	authorizer := grpcHelper.NewAuthorizer()
+	blockServer := blockGRPC.NewBlockServer(blocks, authorizer)
+	bookingServer := bookingGRPC.NewBookingServer(bookings, authorizer)
+
+	codecs := []*authcontext.Codec{s.gateway}
+	for _, caller := range []struct{ secret, issuer string }{{s.config.CronContextSecret, platformService.Cron}, {s.config.PaymentContextSecret, platformService.Payment}} {
+		if caller.secret == "" {
+			continue
+		}
+		codec, err := authcontext.NewCodec(caller.secret, caller.issuer, platformService.Booking)
+		if err != nil {
+			return err
+		}
+		codecs = append(codecs, codec)
+	}
 
 	return grpcServer.RunWithOptions(
 		ctx,
 		s.config.GRPCAddr,
-		func(registrar *grpc.Server) { bookingV1.RegisterBookingBlockServiceServer(registrar, server) },
+		func(registrar *grpc.Server) {
+			bookingV1.RegisterBookingBlockServiceServer(registrar, blockServer)
+			bookingV1.RegisterBookingServiceServer(registrar, bookingServer)
+		},
 		s.config.ShutdownTimeout,
-		grpcServer.Options{UnaryInterceptors: []grpc.UnaryServerInterceptor{s.gateway.UnaryServerInterceptor()}},
+		grpcServer.Options{UnaryInterceptors: []grpc.UnaryServerInterceptor{authcontext.UnaryServerInterceptor(codecs...)}},
 		s.logger,
 	)
 }

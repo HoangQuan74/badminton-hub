@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,6 +14,7 @@ import (
 	"github.com/kainguyen/badminton-hub/be/services/identity/internal/model"
 	postgresHelper "github.com/kainguyen/badminton-hub/be/services/identity/internal/repository/postgres/helper"
 	db "github.com/kainguyen/badminton-hub/be/services/identity/internal/storage/postgres/generated/sqlc"
+	"github.com/kainguyen/badminton-hub/be/services/identity/internal/storage/postgres/transaction"
 )
 
 func (r *Repository) ListPublicVenues(ctx context.Context) ([]model.Venue, error) {
@@ -241,10 +243,70 @@ func venueModel(id, organizationID uuid.UUID, name, slug, address, timezone, sta
 	}
 }
 
-type Repository struct{ queries *db.Queries }
+type Repository struct {
+	pool    *pgxpool.Pool
+	queries *db.Queries
+}
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{queries: db.New(pool)}
+	return &Repository{pool: pool, queries: db.New(pool)}
+}
+
+func (r *Repository) TransitionVenueStatus(ctx context.Context, actorID, venueID, fromStatus, toStatus, note string) (model.Venue, error) {
+	actor, id, err := postgresHelper.ParseTenantScope(actorID, venueID)
+	if err != nil {
+		return model.Venue{}, err
+	}
+	var result model.Venue
+	err = transaction.WithinTransaction(ctx, r.pool, func(tx pgx.Tx) error {
+		queries := db.New(tx)
+		row, err := queries.TransitionIdentityVenueStatus(ctx, db.TransitionIdentityVenueStatusParams{ToStatus: toStatus, VenueID: id, FromStatus: fromStatus})
+		if errors.Is(err, pgx.ErrNoRows) {
+			if _, lookupErr := queries.GetIdentityVenueStatus(ctx, id); errors.Is(lookupErr, pgx.ErrNoRows) {
+				return identityException.ErrTenantNotFound
+			}
+			return identityException.ErrVenueStateConflict
+		}
+		if err != nil {
+			return fmt.Errorf("transition venue status: %w", err)
+		}
+		if err := queries.InsertIdentityVenueReview(ctx, db.InsertIdentityVenueReviewParams{
+			ID: uuid.New(), VenueID: id, ActorID: actor, FromStatus: fromStatus, ToStatus: toStatus, Note: note,
+		}); err != nil {
+			return fmt.Errorf("insert venue review: %w", err)
+		}
+		result = venueModel(row.ID, row.OrganizationID, row.Name, row.Slug, row.Address, row.Timezone, row.Status)
+		return nil
+	})
+	return result, err
+}
+
+func (r *Repository) ListVenuesByStatus(ctx context.Context, status string) ([]model.Venue, error) {
+	rows, err := r.queries.ListIdentityVenuesByStatus(ctx, status)
+	if err != nil {
+		return nil, fmt.Errorf("list venues by status: %w", err)
+	}
+	items := make([]model.Venue, 0, len(rows))
+	for _, row := range rows {
+		item := venueModel(row.ID, row.OrganizationID, row.Name, row.Slug, row.Address, row.Timezone, row.Status)
+		item.OrganizationName = row.OrganizationName
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+// SearchPublicVenues escapes LIKE wildcards so user text matches literally.
+func (r *Repository) SearchPublicVenues(ctx context.Context, query string) ([]model.Venue, error) {
+	escaped := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(query)
+	rows, err := r.queries.SearchIdentityPublicVenues(ctx, escaped)
+	if err != nil {
+		return nil, fmt.Errorf("search public venues: %w", err)
+	}
+	items := make([]model.Venue, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, venueModel(row.ID, row.OrganizationID, row.Name, row.Slug, row.Address, row.Timezone, row.Status))
+	}
+	return items, nil
 }
 
 func (r *Repository) GetOrganizationAccess(ctx context.Context, actorID, organizationID string) (model.VenueOrganizationAccess, error) {

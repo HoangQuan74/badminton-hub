@@ -124,6 +124,16 @@ type IdentityVenue struct {
 	Version        int64              `json:"version"`
 }
 
+type IdentityVenueReview struct {
+	ID         uuid.UUID          `json:"id"`
+	VenueID    uuid.UUID          `json:"venue_id"`
+	ActorID    uuid.UUID          `json:"actor_id"`
+	FromStatus string             `json:"from_status"`
+	ToStatus   string             `json:"to_status"`
+	Note       string             `json:"note"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type IdentityVenueStaff struct {
 	OrganizationID uuid.UUID          `json:"organization_id"`
 	VenueID        uuid.UUID          `json:"venue_id"`

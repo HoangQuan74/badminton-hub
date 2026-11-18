@@ -33,10 +33,14 @@ var scheduleReasons = map[string]map[string]reasonRule{
 		"INVALID_SLOT_ALIGNMENT":  {http.StatusUnprocessableEntity, "The requested time does not match the court slot interval."},
 	},
 	bookingBlockDomain: {
-		"COURT_TIME_UNAVAILABLE": {http.StatusConflict, "The court is already occupied at that time."},
-		"IDEMPOTENCY_KEY_REUSED": {http.StatusUnprocessableEntity, "This Idempotency-Key was used for a different request."},
-		"BLOCK_ALREADY_RELEASED": {http.StatusConflict, "The block has already been released."},
-		"DEPENDENCY_UNAVAILABLE": {http.StatusServiceUnavailable, "A dependency is unavailable. Please retry."},
+		"COURT_TIME_UNAVAILABLE":   {http.StatusConflict, "The court is already occupied at that time."},
+		"IDEMPOTENCY_KEY_REUSED":   {http.StatusUnprocessableEntity, "This Idempotency-Key was used for a different request."},
+		"BLOCK_ALREADY_RELEASED":   {http.StatusConflict, "The block has already been released."},
+		"DEPENDENCY_UNAVAILABLE":   {http.StatusServiceUnavailable, "A dependency is unavailable. Please retry."},
+		"BOOKING_SLOT_UNAVAILABLE": {http.StatusConflict, "This slot was just taken. Please choose another time."},
+		"PRICE_NOT_CONFIGURED":     {http.StatusUnprocessableEntity, "No price is configured for the requested time."},
+		"OUTSIDE_OPERATING_HOURS":  {http.StatusUnprocessableEntity, "The requested time is outside operating hours."},
+		"INVALID_SLOT_ALIGNMENT":   {http.StatusUnprocessableEntity, "The requested time does not match the court slot interval."},
 	},
 }
 

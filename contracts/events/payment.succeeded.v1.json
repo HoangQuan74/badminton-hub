@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://badmintonhub.local/contracts/events/payment.succeeded.v1.json",
+  "title": "payment.succeeded.v1 payload",
+  "description": "Published by Payment on topic payment.events with key booking_id inside envelope.v1. Booking applies it idempotently by payment_intent_id (MVP section 5).",
+  "type": "object",
+  "required": ["payment_intent_id", "booking_id", "amount_vnd", "provider"],
+  "properties": {
+    "payment_intent_id": {"type": "string", "format": "uuid"},
+    "booking_id": {"type": "string", "format": "uuid"},
+    "amount_vnd": {"type": "integer", "minimum": 1},
+    "provider": {"type": "string"},
+    "failure_reason": {"type": "string"}
+  },
+  "additionalProperties": true
+}

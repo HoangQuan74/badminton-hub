@@ -272,6 +272,9 @@ services:
       BOOKING_CATALOG_GRPC_TARGET: ${BOOKING_CATALOG_GRPC_TARGET:-catalog:9094}
       BOOKING_SHUTDOWN_TIMEOUT: 10s
       BOOKING_DEPENDENCY_TIMEOUT: 3s
+      BOOKING_HOLD_TTL: ${BOOKING_HOLD_TTL:-5m}
+      BOOKING_CRON_CONTEXT_SECRET: ${BOOKING_CRON_CONTEXT_SECRET:-local-cron-to-booking-context-secret-123456}
+      BOOKING_PAYMENT_CONTEXT_SECRET: ${BOOKING_PAYMENT_CONTEXT_SECRET:-local-payment-to-booking-context-secret-123456}
     depends_on:
       booking-migrate:
         condition: service_completed_successfully
@@ -279,6 +282,55 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "nc", "-z", "localhost", "9095"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+    init: true
+    restart: unless-stopped
+
+  cron:
+    build:
+      context: ../..
+      dockerfile: devops/docker/cron.Dockerfile
+    environment:
+      CRON_BOOKING_GRPC_TARGET: ${CRON_BOOKING_GRPC_TARGET:-booking:9095}
+      CRON_BOOKING_CONTEXT_SECRET: ${BOOKING_CRON_CONTEXT_SECRET:-local-cron-to-booking-context-secret-123456}
+      CRON_HOLD_EXPIRY_INTERVAL: ${CRON_HOLD_EXPIRY_INTERVAL:-30s}
+    depends_on:
+      booking:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+
+  payment-migrate:
+    image: migrate/migrate:v4.19.1
+    volumes:
+      - ../../be/services/payment/internal/storage/postgres/schema/migrations:/migrations:ro
+    command:
+      - -path=/migrations
+      - -database=${PAYMENT_DATABASE_URL:-postgres://postgres:postgres@postgres:5432/badminton_identity?sslmode=disable}&x-migrations-table=payment_schema_migrations
+      - up
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  payment:
+    build:
+      context: ../..
+      dockerfile: devops/docker/payment.Dockerfile
+    environment:
+      PAYMENT_GRPC_ADDR: :9096
+      PAYMENT_DATABASE_URL: ${PAYMENT_DATABASE_URL:-postgres://postgres:postgres@postgres:5432/badminton_identity?sslmode=disable}
+      PAYMENT_GATEWAY_CONTEXT_SECRET: ${PAYMENT_GATEWAY_CONTEXT_SECRET:-local-gateway-to-payment-context-secret-123456}
+      PAYMENT_BOOKING_CONTEXT_SECRET: ${BOOKING_PAYMENT_CONTEXT_SECRET:-local-payment-to-booking-context-secret-123456}
+      PAYMENT_BOOKING_GRPC_TARGET: ${PAYMENT_BOOKING_GRPC_TARGET:-booking:9095}
+    depends_on:
+      payment-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9096"]
       interval: 5s
       timeout: 3s
       retries: 15

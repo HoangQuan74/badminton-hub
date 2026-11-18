@@ -12,9 +12,16 @@ service IdentityVenueService {
   rpc UpdateVenue(TenantUpdateVenueRequest) returns (TenantVenueResponse);
   rpc ArchiveVenue(TenantArchiveVenueRequest) returns (TenantVenueResponse);
   rpc AuthorizeVenue(TenantAuthorizeVenueRequest) returns (TenantVenueResponse);
+  // Owner submits a DRAFT venue for publication (PENDING_APPROVAL).
+  rpc SubmitVenue(TenantSubmitVenueRequest) returns (TenantVenueResponse);
+  // Platform admin review queue and decision (PUBLISHED or back to DRAFT).
+  rpc ListVenueReviews(TenantListVenueReviewsRequest) returns (TenantVenuesResponse);
+  rpc ReviewVenue(TenantReviewVenueRequest) returns (TenantVenueResponse);
+  // Text search over published venues (name or address).
+  rpc SearchPublicVenues(TenantSearchPublicVenuesRequest) returns (TenantVenuesResponse);
 }
 
-message TenantVenue { string id = 1; string organization_id = 2; string name = 3; string slug = 4; string address = 5; string timezone = 6; string status = 7; }
+message TenantVenue { string id = 1; string organization_id = 2; string name = 3; string slug = 4; string address = 5; string timezone = 6; string status = 7; string organization_name = 8; }
 message TenantVenueResponse { TenantVenue venue = 1; }
 message TenantVenuesResponse { repeated TenantVenue items = 1; }
 message TenantListPublicVenuesRequest {}
@@ -26,3 +33,7 @@ message TenantCreateVenueRequest { string access_token = 1; string organization_
 message TenantUpdateVenueRequest { string access_token = 1; string venue_id = 2; optional string name = 3; optional string slug = 4; optional string address = 5; optional string timezone = 6; }
 message TenantArchiveVenueRequest { string access_token = 1; string venue_id = 2; }
 message TenantAuthorizeVenueRequest { string access_token = 1; string venue_id = 2; bool require_owner = 3; }
+message TenantSubmitVenueRequest { string access_token = 1; string venue_id = 2; }
+message TenantListVenueReviewsRequest { string access_token = 1; string status = 2; }
+message TenantReviewVenueRequest { string access_token = 1; string venue_id = 2; string decision = 3; string note = 4; }
+message TenantSearchPublicVenuesRequest { string query = 1; }

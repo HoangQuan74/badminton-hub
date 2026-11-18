@@ -69,3 +69,5 @@ build:
 	cd $(IDENTITY_DIR) && go build ./cmd/identity
 	cd $(CATALOG_DIR) && go build ./cmd/catalog
 	cd $(BOOKING_DIR) && go build ./cmd/booking
+	cd services/cron && go build ./cmd/cron
+	cd services/payment && go build ./cmd/payment

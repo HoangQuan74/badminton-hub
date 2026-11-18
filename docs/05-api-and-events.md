@@ -109,6 +109,25 @@ POST  /api/v1/owner/bookings/{booking_id}/check-in
 The implemented User Gateway uses the `/api/v1/tenant` prefix for owner and
 staff routes; `contracts/openapi/user-gateway.yaml` is authoritative.
 
+### Venue publication, search, availability and holds
+
+Details: `docs/tasks/booking-hold.md`; OpenAPI is authoritative.
+
+```text
+POST /api/v1/tenant/venues/{venue_id}/submit          owner; DRAFT -> PENDING_APPROVAL
+GET  /api/v1/admin/venues?status=                     platform admin (Admin Gateway)
+POST /api/v1/admin/venues/{venue_id}/publish|return   platform admin
+GET  /api/v1/venue-search?q=&date=&start=&end=&duration=&max_price=   public
+GET  /api/v1/venues/{venue_id}/availability?date=&duration=           public
+POST /api/v1/bookings                                 customer; Idempotency-Key required
+GET  /api/v1/bookings?limit=&cursor=                  customer history (newest first)
+GET  /api/v1/bookings/{booking_id}                    customer
+```
+
+Hold errors: `BOOKING_SLOT_UNAVAILABLE` (409), `PRICE_NOT_CONFIGURED`,
+`OUTSIDE_OPERATING_HOURS`, `INVALID_SLOT_ALIGNMENT`, `IDEMPOTENCY_KEY_REUSED`
+(422), `DEPENDENCY_UNAVAILABLE` (503).
+
 ### Schedule, pricing and court blocks
 
 Details and decisions: `docs/tasks/venue-schedule-pricing.md`. Times are
@@ -187,8 +206,7 @@ Events:
 - `booking.confirmed.v1`
 - `booking.cancelled.v1`
 - `booking.checked_in.v1`
-- `payment.succeeded.v1`
-- `payment.failed.v1`
+- `payment.succeeded.v1` / `payment.failed.v1` (topic `payment.events`, key `booking_id`; schemas in `contracts/events`)
 - `refund.created.v1`
 - `notification.requested.v1`
 - `payout.created.v1`

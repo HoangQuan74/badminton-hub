@@ -77,7 +77,7 @@ func RegisterGRPCServices(cfg identityConfig.Config, pool *pgxpool.Pool) func(*g
 		tokens,
 		authorizer,
 	)
-	venueServer := venueGRPC.NewVenueServer(venueDomain.NewService(venuePostgres.NewRepository(pool)), authService)
+	venueServer := venueGRPC.NewVenueServer(venueDomain.NewService(venuePostgres.NewRepository(pool)), authService, authorizer)
 	return func(server *grpc.Server) {
 		identityV1.RegisterIdentityAuthServiceServer(server, userAuthServer)
 		identityV1.RegisterIdentityTenantAuthServiceServer(server, tenantAuthServer)

@@ -28,6 +28,10 @@ const (
 	IdentityVenueService_UpdateVenue_FullMethodName        = "/badminton.identity.v1.IdentityVenueService/UpdateVenue"
 	IdentityVenueService_ArchiveVenue_FullMethodName       = "/badminton.identity.v1.IdentityVenueService/ArchiveVenue"
 	IdentityVenueService_AuthorizeVenue_FullMethodName     = "/badminton.identity.v1.IdentityVenueService/AuthorizeVenue"
+	IdentityVenueService_SubmitVenue_FullMethodName        = "/badminton.identity.v1.IdentityVenueService/SubmitVenue"
+	IdentityVenueService_ListVenueReviews_FullMethodName   = "/badminton.identity.v1.IdentityVenueService/ListVenueReviews"
+	IdentityVenueService_ReviewVenue_FullMethodName        = "/badminton.identity.v1.IdentityVenueService/ReviewVenue"
+	IdentityVenueService_SearchPublicVenues_FullMethodName = "/badminton.identity.v1.IdentityVenueService/SearchPublicVenues"
 )
 
 // IdentityVenueServiceClient is the client API for IdentityVenueService service.
@@ -43,6 +47,13 @@ type IdentityVenueServiceClient interface {
 	UpdateVenue(ctx context.Context, in *TenantUpdateVenueRequest, opts ...grpc.CallOption) (*TenantVenueResponse, error)
 	ArchiveVenue(ctx context.Context, in *TenantArchiveVenueRequest, opts ...grpc.CallOption) (*TenantVenueResponse, error)
 	AuthorizeVenue(ctx context.Context, in *TenantAuthorizeVenueRequest, opts ...grpc.CallOption) (*TenantVenueResponse, error)
+	// Owner submits a DRAFT venue for publication (PENDING_APPROVAL).
+	SubmitVenue(ctx context.Context, in *TenantSubmitVenueRequest, opts ...grpc.CallOption) (*TenantVenueResponse, error)
+	// Platform admin review queue and decision (PUBLISHED or back to DRAFT).
+	ListVenueReviews(ctx context.Context, in *TenantListVenueReviewsRequest, opts ...grpc.CallOption) (*TenantVenuesResponse, error)
+	ReviewVenue(ctx context.Context, in *TenantReviewVenueRequest, opts ...grpc.CallOption) (*TenantVenueResponse, error)
+	// Text search over published venues (name or address).
+	SearchPublicVenues(ctx context.Context, in *TenantSearchPublicVenuesRequest, opts ...grpc.CallOption) (*TenantVenuesResponse, error)
 }
 
 type identityVenueServiceClient struct {
@@ -143,6 +154,46 @@ func (c *identityVenueServiceClient) AuthorizeVenue(ctx context.Context, in *Ten
 	return out, nil
 }
 
+func (c *identityVenueServiceClient) SubmitVenue(ctx context.Context, in *TenantSubmitVenueRequest, opts ...grpc.CallOption) (*TenantVenueResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TenantVenueResponse)
+	err := c.cc.Invoke(ctx, IdentityVenueService_SubmitVenue_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityVenueServiceClient) ListVenueReviews(ctx context.Context, in *TenantListVenueReviewsRequest, opts ...grpc.CallOption) (*TenantVenuesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TenantVenuesResponse)
+	err := c.cc.Invoke(ctx, IdentityVenueService_ListVenueReviews_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityVenueServiceClient) ReviewVenue(ctx context.Context, in *TenantReviewVenueRequest, opts ...grpc.CallOption) (*TenantVenueResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TenantVenueResponse)
+	err := c.cc.Invoke(ctx, IdentityVenueService_ReviewVenue_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityVenueServiceClient) SearchPublicVenues(ctx context.Context, in *TenantSearchPublicVenuesRequest, opts ...grpc.CallOption) (*TenantVenuesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TenantVenuesResponse)
+	err := c.cc.Invoke(ctx, IdentityVenueService_SearchPublicVenues_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityVenueServiceServer is the server API for IdentityVenueService service.
 // All implementations must embed UnimplementedIdentityVenueServiceServer
 // for forward compatibility.
@@ -156,6 +207,13 @@ type IdentityVenueServiceServer interface {
 	UpdateVenue(context.Context, *TenantUpdateVenueRequest) (*TenantVenueResponse, error)
 	ArchiveVenue(context.Context, *TenantArchiveVenueRequest) (*TenantVenueResponse, error)
 	AuthorizeVenue(context.Context, *TenantAuthorizeVenueRequest) (*TenantVenueResponse, error)
+	// Owner submits a DRAFT venue for publication (PENDING_APPROVAL).
+	SubmitVenue(context.Context, *TenantSubmitVenueRequest) (*TenantVenueResponse, error)
+	// Platform admin review queue and decision (PUBLISHED or back to DRAFT).
+	ListVenueReviews(context.Context, *TenantListVenueReviewsRequest) (*TenantVenuesResponse, error)
+	ReviewVenue(context.Context, *TenantReviewVenueRequest) (*TenantVenueResponse, error)
+	// Text search over published venues (name or address).
+	SearchPublicVenues(context.Context, *TenantSearchPublicVenuesRequest) (*TenantVenuesResponse, error)
 	mustEmbedUnimplementedIdentityVenueServiceServer()
 }
 
@@ -192,6 +250,18 @@ func (UnimplementedIdentityVenueServiceServer) ArchiveVenue(context.Context, *Te
 }
 func (UnimplementedIdentityVenueServiceServer) AuthorizeVenue(context.Context, *TenantAuthorizeVenueRequest) (*TenantVenueResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AuthorizeVenue not implemented")
+}
+func (UnimplementedIdentityVenueServiceServer) SubmitVenue(context.Context, *TenantSubmitVenueRequest) (*TenantVenueResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SubmitVenue not implemented")
+}
+func (UnimplementedIdentityVenueServiceServer) ListVenueReviews(context.Context, *TenantListVenueReviewsRequest) (*TenantVenuesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListVenueReviews not implemented")
+}
+func (UnimplementedIdentityVenueServiceServer) ReviewVenue(context.Context, *TenantReviewVenueRequest) (*TenantVenueResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReviewVenue not implemented")
+}
+func (UnimplementedIdentityVenueServiceServer) SearchPublicVenues(context.Context, *TenantSearchPublicVenuesRequest) (*TenantVenuesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SearchPublicVenues not implemented")
 }
 func (UnimplementedIdentityVenueServiceServer) mustEmbedUnimplementedIdentityVenueServiceServer() {}
 func (UnimplementedIdentityVenueServiceServer) testEmbeddedByValue()                              {}
@@ -376,6 +446,78 @@ func _IdentityVenueService_AuthorizeVenue_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityVenueService_SubmitVenue_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantSubmitVenueRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityVenueServiceServer).SubmitVenue(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityVenueService_SubmitVenue_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityVenueServiceServer).SubmitVenue(ctx, req.(*TenantSubmitVenueRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityVenueService_ListVenueReviews_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantListVenueReviewsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityVenueServiceServer).ListVenueReviews(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityVenueService_ListVenueReviews_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityVenueServiceServer).ListVenueReviews(ctx, req.(*TenantListVenueReviewsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityVenueService_ReviewVenue_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantReviewVenueRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityVenueServiceServer).ReviewVenue(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityVenueService_ReviewVenue_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityVenueServiceServer).ReviewVenue(ctx, req.(*TenantReviewVenueRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityVenueService_SearchPublicVenues_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TenantSearchPublicVenuesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityVenueServiceServer).SearchPublicVenues(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityVenueService_SearchPublicVenues_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityVenueServiceServer).SearchPublicVenues(ctx, req.(*TenantSearchPublicVenuesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityVenueService_ServiceDesc is the grpc.ServiceDesc for IdentityVenueService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -418,6 +560,22 @@ var IdentityVenueService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AuthorizeVenue",
 			Handler:    _IdentityVenueService_AuthorizeVenue_Handler,
+		},
+		{
+			MethodName: "SubmitVenue",
+			Handler:    _IdentityVenueService_SubmitVenue_Handler,
+		},
+		{
+			MethodName: "ListVenueReviews",
+			Handler:    _IdentityVenueService_ListVenueReviews_Handler,
+		},
+		{
+			MethodName: "ReviewVenue",
+			Handler:    _IdentityVenueService_ReviewVenue_Handler,
+		},
+		{
+			MethodName: "SearchPublicVenues",
+			Handler:    _IdentityVenueService_SearchPublicVenues_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

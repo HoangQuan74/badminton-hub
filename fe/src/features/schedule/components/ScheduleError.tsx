@@ -12,6 +12,7 @@ const messages: Record<string, TranslationKey> = {
   OUTSIDE_OPERATING_HOURS: 'schedule.error.outsideHours',
   INVALID_SLOT_ALIGNMENT: 'schedule.error.slotAlignment',
   COURT_TIME_UNAVAILABLE: 'schedule.error.courtTimeUnavailable',
+  BOOKING_SLOT_UNAVAILABLE: 'schedule.error.slotTaken',
   IDEMPOTENCY_KEY_REUSED: 'schedule.error.generic',
   BLOCK_ALREADY_RELEASED: 'schedule.error.alreadyReleased',
   FORBIDDEN: 'schedule.error.forbidden',

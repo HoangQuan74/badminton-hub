@@ -1,8 +1,11 @@
 # Cron Process
 
-Owns scheduled hold expiration and payout jobs. Jobs use distributed locking
-and idempotent state transitions; Cron does not keep a second business store.
+Runs scheduled commands through the owning service's contract and keeps no
+business state.
 
-Cron has no independent business schema in the current design. Scheduled
-commands execute through the owning service contract, and any temporary
-coordination state uses `CRON_REDIS_URL`.
+- `expire_holds` calls `Booking.ExpireHolds` every `CRON_HOLD_EXPIRY_INTERVAL`
+  (default 30s) and drains overdue holds in batches of `CRON_HOLD_EXPIRY_BATCH`.
+  Booking takes a PostgreSQL advisory job lock and expires rows with
+  `FOR UPDATE SKIP LOCKED`, so overlapping Cron replicas are harmless.
+- Cron signs a service context with `CRON_BOOKING_CONTEXT_SECRET`, which must
+  equal Booking's `BOOKING_CRON_CONTEXT_SECRET`.

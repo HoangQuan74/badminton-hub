@@ -13,5 +13,10 @@ export const venueApi = {
     const { data } = await http.patch<{ venue: Omit<Venue, 'courts'> }>(`/api/v1/tenant/venues/${id}`, payload)
     return data.venue
   },
-  async archive(id: string) { await http.delete(`/api/v1/tenant/venues/${id}`) }
+  async archive(id: string) { await http.delete(`/api/v1/tenant/venues/${id}`) },
+  /** Ask the platform admin to publish a DRAFT venue. */
+  async submit(id: string) {
+    const { data } = await http.post<{ venue: Omit<Venue, 'courts'> }>(`/api/v1/tenant/venues/${id}/submit`)
+    return data.venue
+  }
 }

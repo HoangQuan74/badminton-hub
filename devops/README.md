@@ -226,11 +226,19 @@ Design and decisions: `docs/tasks/venue-schedule-pricing.md`.
   Where the migration role cannot create extensions, create it once with a
   privileged role before deploying. The `x-migrations-table` suffix keeps each
   service's migration history separate in a co-located database.
+- **Holds, Cron and Payment.** Booking holds courts for `BOOKING_HOLD_TTL`
+  (default 5m). Cron (`cron` service) calls `Booking.ExpireHolds` with
+  `CRON_BOOKING_CONTEXT_SECRET` = `BOOKING_CRON_CONTEXT_SECRET`. Payment is a
+  skeleton (`payment` service, `payment-migrate`) until MVP section 5; it will
+  call Booking with `PAYMENT_BOOKING_CONTEXT_SECRET` =
+  `BOOKING_PAYMENT_CONTEXT_SECRET`.
+- **Venue publication.** Owners submit DRAFT venues; platform admins publish
+  or return them in the admin portal (`/api/v1/admin/venues`).
 - **End-to-end check** without Docker, against any disposable PostgreSQL 17:
 
   ```bash
   E2E_POSTGRES_URL='postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable' \
-    be/tests/e2e/booking/court_blocks.sh
+    be/tests/e2e/booking/court_blocks.sh   # also: booking_flow.sh
   ```
 
 ### Local fixtures and storage

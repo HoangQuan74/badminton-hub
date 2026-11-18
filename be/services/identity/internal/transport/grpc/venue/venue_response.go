@@ -7,13 +7,14 @@ import (
 
 func venueResponse(item model.Venue) *identityV1.TenantVenue {
 	return &identityV1.TenantVenue{
-		Id:             item.ID,
-		OrganizationId: item.OrganizationID,
-		Name:           item.Name,
-		Slug:           item.Slug,
-		Address:        item.Address,
-		Timezone:       item.Timezone,
-		Status:         item.Status,
+		Id:               item.ID,
+		OrganizationId:   item.OrganizationID,
+		Name:             item.Name,
+		Slug:             item.Slug,
+		Address:          item.Address,
+		Timezone:         item.Timezone,
+		Status:           item.Status,
+		OrganizationName: item.OrganizationName,
 	}
 }
 

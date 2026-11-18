@@ -1383,6 +1383,286 @@ func (x *CourtPlacementResponse) GetVenueStatus() string {
 	return ""
 }
 
+type ListPricedSlotsRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	VenueIds        []string               `protobuf:"bytes,1,rep,name=venue_ids,json=venueIds,proto3" json:"venue_ids,omitempty"`                       // at most 50
+	LocalDate       string                 `protobuf:"bytes,2,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`                    // YYYY-MM-DD in each venue's timezone
+	DurationMinutes int32                  `protobuf:"varint,3,opt,name=duration_minutes,json=durationMinutes,proto3" json:"duration_minutes,omitempty"` // 0 = each court's slot interval
+	FromMinute      int32                  `protobuf:"varint,4,opt,name=from_minute,json=fromMinute,proto3" json:"from_minute,omitempty"`                // slots must start at or after this minute
+	ToMinute        int32                  `protobuf:"varint,5,opt,name=to_minute,json=toMinute,proto3" json:"to_minute,omitempty"`                      // and end at or before it; 0 = closing time
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListPricedSlotsRequest) Reset() {
+	*x = ListPricedSlotsRequest{}
+	mi := &file_catalog_v2_schedule_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPricedSlotsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPricedSlotsRequest) ProtoMessage() {}
+
+func (x *ListPricedSlotsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_catalog_v2_schedule_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPricedSlotsRequest.ProtoReflect.Descriptor instead.
+func (*ListPricedSlotsRequest) Descriptor() ([]byte, []int) {
+	return file_catalog_v2_schedule_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListPricedSlotsRequest) GetVenueIds() []string {
+	if x != nil {
+		return x.VenueIds
+	}
+	return nil
+}
+
+func (x *ListPricedSlotsRequest) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *ListPricedSlotsRequest) GetDurationMinutes() int32 {
+	if x != nil {
+		return x.DurationMinutes
+	}
+	return 0
+}
+
+func (x *ListPricedSlotsRequest) GetFromMinute() int32 {
+	if x != nil {
+		return x.FromMinute
+	}
+	return 0
+}
+
+func (x *ListPricedSlotsRequest) GetToMinute() int32 {
+	if x != nil {
+		return x.ToMinute
+	}
+	return 0
+}
+
+type PricedSlot struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CourtId       string                 `protobuf:"bytes,1,opt,name=court_id,json=courtId,proto3" json:"court_id,omitempty"`
+	CourtName     string                 `protobuf:"bytes,2,opt,name=court_name,json=courtName,proto3" json:"court_name,omitempty"`
+	StartMinute   int32                  `protobuf:"varint,3,opt,name=start_minute,json=startMinute,proto3" json:"start_minute,omitempty"`
+	EndMinute     int32                  `protobuf:"varint,4,opt,name=end_minute,json=endMinute,proto3" json:"end_minute,omitempty"`
+	StartsAt      string                 `protobuf:"bytes,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"` // RFC 3339 UTC
+	EndsAt        string                 `protobuf:"bytes,6,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	TotalVnd      int64                  `protobuf:"varint,7,opt,name=total_vnd,json=totalVnd,proto3" json:"total_vnd,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PricedSlot) Reset() {
+	*x = PricedSlot{}
+	mi := &file_catalog_v2_schedule_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PricedSlot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PricedSlot) ProtoMessage() {}
+
+func (x *PricedSlot) ProtoReflect() protoreflect.Message {
+	mi := &file_catalog_v2_schedule_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PricedSlot.ProtoReflect.Descriptor instead.
+func (*PricedSlot) Descriptor() ([]byte, []int) {
+	return file_catalog_v2_schedule_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *PricedSlot) GetCourtId() string {
+	if x != nil {
+		return x.CourtId
+	}
+	return ""
+}
+
+func (x *PricedSlot) GetCourtName() string {
+	if x != nil {
+		return x.CourtName
+	}
+	return ""
+}
+
+func (x *PricedSlot) GetStartMinute() int32 {
+	if x != nil {
+		return x.StartMinute
+	}
+	return 0
+}
+
+func (x *PricedSlot) GetEndMinute() int32 {
+	if x != nil {
+		return x.EndMinute
+	}
+	return 0
+}
+
+func (x *PricedSlot) GetStartsAt() string {
+	if x != nil {
+		return x.StartsAt
+	}
+	return ""
+}
+
+func (x *PricedSlot) GetEndsAt() string {
+	if x != nil {
+		return x.EndsAt
+	}
+	return ""
+}
+
+func (x *PricedSlot) GetTotalVnd() int64 {
+	if x != nil {
+		return x.TotalVnd
+	}
+	return 0
+}
+
+type VenueSlots struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VenueId       string                 `protobuf:"bytes,1,opt,name=venue_id,json=venueId,proto3" json:"venue_id,omitempty"`
+	Timezone      string                 `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	LocalDate     string                 `protobuf:"bytes,3,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
+	Slots         []*PricedSlot          `protobuf:"bytes,4,rep,name=slots,proto3" json:"slots,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VenueSlots) Reset() {
+	*x = VenueSlots{}
+	mi := &file_catalog_v2_schedule_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VenueSlots) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VenueSlots) ProtoMessage() {}
+
+func (x *VenueSlots) ProtoReflect() protoreflect.Message {
+	mi := &file_catalog_v2_schedule_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VenueSlots.ProtoReflect.Descriptor instead.
+func (*VenueSlots) Descriptor() ([]byte, []int) {
+	return file_catalog_v2_schedule_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *VenueSlots) GetVenueId() string {
+	if x != nil {
+		return x.VenueId
+	}
+	return ""
+}
+
+func (x *VenueSlots) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+func (x *VenueSlots) GetLocalDate() string {
+	if x != nil {
+		return x.LocalDate
+	}
+	return ""
+}
+
+func (x *VenueSlots) GetSlots() []*PricedSlot {
+	if x != nil {
+		return x.Slots
+	}
+	return nil
+}
+
+type ListPricedSlotsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*VenueSlots          `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPricedSlotsResponse) Reset() {
+	*x = ListPricedSlotsResponse{}
+	mi := &file_catalog_v2_schedule_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPricedSlotsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPricedSlotsResponse) ProtoMessage() {}
+
+func (x *ListPricedSlotsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_catalog_v2_schedule_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPricedSlotsResponse.ProtoReflect.Descriptor instead.
+func (*ListPricedSlotsResponse) Descriptor() ([]byte, []int) {
+	return file_catalog_v2_schedule_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListPricedSlotsResponse) GetItems() []*VenueSlots {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 var File_catalog_v2_schedule_proto protoreflect.FileDescriptor
 
 const file_catalog_v2_schedule_proto_rawDesc = "" +
@@ -1501,7 +1781,35 @@ const file_catalog_v2_schedule_proto_rawDesc = "" +
 	"\fcourt_status\x18\x04 \x01(\tR\vcourtStatus\x122\n" +
 	"\x15slot_interval_minutes\x18\x05 \x01(\x05R\x13slotIntervalMinutes\x12\x1a\n" +
 	"\btimezone\x18\x06 \x01(\tR\btimezone\x12!\n" +
-	"\fvenue_status\x18\a \x01(\tR\vvenueStatus2\xba\b\n" +
+	"\fvenue_status\x18\a \x01(\tR\vvenueStatus\"\xbd\x01\n" +
+	"\x16ListPricedSlotsRequest\x12\x1b\n" +
+	"\tvenue_ids\x18\x01 \x03(\tR\bvenueIds\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x02 \x01(\tR\tlocalDate\x12)\n" +
+	"\x10duration_minutes\x18\x03 \x01(\x05R\x0fdurationMinutes\x12\x1f\n" +
+	"\vfrom_minute\x18\x04 \x01(\x05R\n" +
+	"fromMinute\x12\x1b\n" +
+	"\tto_minute\x18\x05 \x01(\x05R\btoMinute\"\xdb\x01\n" +
+	"\n" +
+	"PricedSlot\x12\x19\n" +
+	"\bcourt_id\x18\x01 \x01(\tR\acourtId\x12\x1d\n" +
+	"\n" +
+	"court_name\x18\x02 \x01(\tR\tcourtName\x12!\n" +
+	"\fstart_minute\x18\x03 \x01(\x05R\vstartMinute\x12\x1d\n" +
+	"\n" +
+	"end_minute\x18\x04 \x01(\x05R\tendMinute\x12\x1b\n" +
+	"\tstarts_at\x18\x05 \x01(\tR\bstartsAt\x12\x17\n" +
+	"\aends_at\x18\x06 \x01(\tR\x06endsAt\x12\x1b\n" +
+	"\ttotal_vnd\x18\a \x01(\x03R\btotalVnd\"\x9a\x01\n" +
+	"\n" +
+	"VenueSlots\x12\x19\n" +
+	"\bvenue_id\x18\x01 \x01(\tR\avenueId\x12\x1a\n" +
+	"\btimezone\x18\x02 \x01(\tR\btimezone\x12\x1d\n" +
+	"\n" +
+	"local_date\x18\x03 \x01(\tR\tlocalDate\x126\n" +
+	"\x05slots\x18\x04 \x03(\v2 .badminton.catalog.v2.PricedSlotR\x05slots\"Q\n" +
+	"\x17ListPricedSlotsResponse\x126\n" +
+	"\x05items\x18\x01 \x03(\v2 .badminton.catalog.v2.VenueSlotsR\x05items2\xaa\t\n" +
 	"\x16CatalogScheduleService\x12n\n" +
 	"\x10GetVenueSchedule\x12-.badminton.catalog.v2.GetVenueScheduleRequest\x1a+.badminton.catalog.v2.VenueScheduleResponse\x12t\n" +
 	"\x16GetPublicVenueSchedule\x12-.badminton.catalog.v2.GetVenueScheduleRequest\x1a+.badminton.catalog.v2.VenueScheduleResponse\x12x\n" +
@@ -1512,7 +1820,8 @@ const file_catalog_v2_schedule_proto_rawDesc = "" +
 	"\x13ReplacePricingRules\x120.badminton.catalog.v2.ReplacePricingRulesRequest\x1a*.badminton.catalog.v2.PricingRulesResponse\x12_\n" +
 	"\n" +
 	"QuotePrice\x12'.badminton.catalog.v2.QuotePriceRequest\x1a(.badminton.catalog.v2.PriceQuoteResponse\x12q\n" +
-	"\x11GetCourtPlacement\x12..badminton.catalog.v2.GetCourtPlacementRequest\x1a,.badminton.catalog.v2.CourtPlacementResponseBGZEgithub.com/kainguyen/badminton-hub/contracts/gen/catalog/v2;catalogv2b\x06proto3"
+	"\x11GetCourtPlacement\x12..badminton.catalog.v2.GetCourtPlacementRequest\x1a,.badminton.catalog.v2.CourtPlacementResponse\x12n\n" +
+	"\x0fListPricedSlots\x12,.badminton.catalog.v2.ListPricedSlotsRequest\x1a-.badminton.catalog.v2.ListPricedSlotsResponseBGZEgithub.com/kainguyen/badminton-hub/contracts/gen/catalog/v2;catalogv2b\x06proto3"
 
 var (
 	file_catalog_v2_schedule_proto_rawDescOnce sync.Once
@@ -1526,7 +1835,7 @@ func file_catalog_v2_schedule_proto_rawDescGZIP() []byte {
 	return file_catalog_v2_schedule_proto_rawDescData
 }
 
-var file_catalog_v2_schedule_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_catalog_v2_schedule_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_catalog_v2_schedule_proto_goTypes = []any{
 	(*GetVenueScheduleRequest)(nil),         // 0: badminton.catalog.v2.GetVenueScheduleRequest
 	(*VenueScheduleResponse)(nil),           // 1: badminton.catalog.v2.VenueScheduleResponse
@@ -1548,6 +1857,10 @@ var file_catalog_v2_schedule_proto_goTypes = []any{
 	(*PriceQuoteResponse)(nil),              // 17: badminton.catalog.v2.PriceQuoteResponse
 	(*GetCourtPlacementRequest)(nil),        // 18: badminton.catalog.v2.GetCourtPlacementRequest
 	(*CourtPlacementResponse)(nil),          // 19: badminton.catalog.v2.CourtPlacementResponse
+	(*ListPricedSlotsRequest)(nil),          // 20: badminton.catalog.v2.ListPricedSlotsRequest
+	(*PricedSlot)(nil),                      // 21: badminton.catalog.v2.PricedSlot
+	(*VenueSlots)(nil),                      // 22: badminton.catalog.v2.VenueSlots
+	(*ListPricedSlotsResponse)(nil),         // 23: badminton.catalog.v2.ListPricedSlotsResponse
 }
 var file_catalog_v2_schedule_proto_depIdxs = []int32{
 	2,  // 0: badminton.catalog.v2.VenueScheduleResponse.schedule:type_name -> badminton.catalog.v2.VenueSchedule
@@ -1559,29 +1872,33 @@ var file_catalog_v2_schedule_proto_depIdxs = []int32{
 	12, // 6: badminton.catalog.v2.PricingRulesResponse.uncovered:type_name -> badminton.catalog.v2.UncoveredRange
 	11, // 7: badminton.catalog.v2.ReplacePricingRulesRequest.rules:type_name -> badminton.catalog.v2.PricingRule
 	16, // 8: badminton.catalog.v2.PriceQuoteResponse.lines:type_name -> badminton.catalog.v2.PriceLine
-	0,  // 9: badminton.catalog.v2.CatalogScheduleService.GetVenueSchedule:input_type -> badminton.catalog.v2.GetVenueScheduleRequest
-	0,  // 10: badminton.catalog.v2.CatalogScheduleService.GetPublicVenueSchedule:input_type -> badminton.catalog.v2.GetVenueScheduleRequest
-	4,  // 11: badminton.catalog.v2.CatalogScheduleService.ReplaceOperatingHours:input_type -> badminton.catalog.v2.ReplaceOperatingHoursRequest
-	6,  // 12: badminton.catalog.v2.CatalogScheduleService.CreateScheduleException:input_type -> badminton.catalog.v2.CreateScheduleExceptionRequest
-	8,  // 13: badminton.catalog.v2.CatalogScheduleService.DeleteScheduleException:input_type -> badminton.catalog.v2.DeleteScheduleExceptionRequest
-	10, // 14: badminton.catalog.v2.CatalogScheduleService.GetPricingRules:input_type -> badminton.catalog.v2.GetPricingRulesRequest
-	14, // 15: badminton.catalog.v2.CatalogScheduleService.ReplacePricingRules:input_type -> badminton.catalog.v2.ReplacePricingRulesRequest
-	15, // 16: badminton.catalog.v2.CatalogScheduleService.QuotePrice:input_type -> badminton.catalog.v2.QuotePriceRequest
-	18, // 17: badminton.catalog.v2.CatalogScheduleService.GetCourtPlacement:input_type -> badminton.catalog.v2.GetCourtPlacementRequest
-	1,  // 18: badminton.catalog.v2.CatalogScheduleService.GetVenueSchedule:output_type -> badminton.catalog.v2.VenueScheduleResponse
-	1,  // 19: badminton.catalog.v2.CatalogScheduleService.GetPublicVenueSchedule:output_type -> badminton.catalog.v2.VenueScheduleResponse
-	1,  // 20: badminton.catalog.v2.CatalogScheduleService.ReplaceOperatingHours:output_type -> badminton.catalog.v2.VenueScheduleResponse
-	7,  // 21: badminton.catalog.v2.CatalogScheduleService.CreateScheduleException:output_type -> badminton.catalog.v2.ScheduleExceptionResponse
-	9,  // 22: badminton.catalog.v2.CatalogScheduleService.DeleteScheduleException:output_type -> badminton.catalog.v2.DeleteScheduleExceptionResponse
-	13, // 23: badminton.catalog.v2.CatalogScheduleService.GetPricingRules:output_type -> badminton.catalog.v2.PricingRulesResponse
-	13, // 24: badminton.catalog.v2.CatalogScheduleService.ReplacePricingRules:output_type -> badminton.catalog.v2.PricingRulesResponse
-	17, // 25: badminton.catalog.v2.CatalogScheduleService.QuotePrice:output_type -> badminton.catalog.v2.PriceQuoteResponse
-	19, // 26: badminton.catalog.v2.CatalogScheduleService.GetCourtPlacement:output_type -> badminton.catalog.v2.CourtPlacementResponse
-	18, // [18:27] is the sub-list for method output_type
-	9,  // [9:18] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	21, // 9: badminton.catalog.v2.VenueSlots.slots:type_name -> badminton.catalog.v2.PricedSlot
+	22, // 10: badminton.catalog.v2.ListPricedSlotsResponse.items:type_name -> badminton.catalog.v2.VenueSlots
+	0,  // 11: badminton.catalog.v2.CatalogScheduleService.GetVenueSchedule:input_type -> badminton.catalog.v2.GetVenueScheduleRequest
+	0,  // 12: badminton.catalog.v2.CatalogScheduleService.GetPublicVenueSchedule:input_type -> badminton.catalog.v2.GetVenueScheduleRequest
+	4,  // 13: badminton.catalog.v2.CatalogScheduleService.ReplaceOperatingHours:input_type -> badminton.catalog.v2.ReplaceOperatingHoursRequest
+	6,  // 14: badminton.catalog.v2.CatalogScheduleService.CreateScheduleException:input_type -> badminton.catalog.v2.CreateScheduleExceptionRequest
+	8,  // 15: badminton.catalog.v2.CatalogScheduleService.DeleteScheduleException:input_type -> badminton.catalog.v2.DeleteScheduleExceptionRequest
+	10, // 16: badminton.catalog.v2.CatalogScheduleService.GetPricingRules:input_type -> badminton.catalog.v2.GetPricingRulesRequest
+	14, // 17: badminton.catalog.v2.CatalogScheduleService.ReplacePricingRules:input_type -> badminton.catalog.v2.ReplacePricingRulesRequest
+	15, // 18: badminton.catalog.v2.CatalogScheduleService.QuotePrice:input_type -> badminton.catalog.v2.QuotePriceRequest
+	18, // 19: badminton.catalog.v2.CatalogScheduleService.GetCourtPlacement:input_type -> badminton.catalog.v2.GetCourtPlacementRequest
+	20, // 20: badminton.catalog.v2.CatalogScheduleService.ListPricedSlots:input_type -> badminton.catalog.v2.ListPricedSlotsRequest
+	1,  // 21: badminton.catalog.v2.CatalogScheduleService.GetVenueSchedule:output_type -> badminton.catalog.v2.VenueScheduleResponse
+	1,  // 22: badminton.catalog.v2.CatalogScheduleService.GetPublicVenueSchedule:output_type -> badminton.catalog.v2.VenueScheduleResponse
+	1,  // 23: badminton.catalog.v2.CatalogScheduleService.ReplaceOperatingHours:output_type -> badminton.catalog.v2.VenueScheduleResponse
+	7,  // 24: badminton.catalog.v2.CatalogScheduleService.CreateScheduleException:output_type -> badminton.catalog.v2.ScheduleExceptionResponse
+	9,  // 25: badminton.catalog.v2.CatalogScheduleService.DeleteScheduleException:output_type -> badminton.catalog.v2.DeleteScheduleExceptionResponse
+	13, // 26: badminton.catalog.v2.CatalogScheduleService.GetPricingRules:output_type -> badminton.catalog.v2.PricingRulesResponse
+	13, // 27: badminton.catalog.v2.CatalogScheduleService.ReplacePricingRules:output_type -> badminton.catalog.v2.PricingRulesResponse
+	17, // 28: badminton.catalog.v2.CatalogScheduleService.QuotePrice:output_type -> badminton.catalog.v2.PriceQuoteResponse
+	19, // 29: badminton.catalog.v2.CatalogScheduleService.GetCourtPlacement:output_type -> badminton.catalog.v2.CourtPlacementResponse
+	23, // 30: badminton.catalog.v2.CatalogScheduleService.ListPricedSlots:output_type -> badminton.catalog.v2.ListPricedSlotsResponse
+	21, // [21:31] is the sub-list for method output_type
+	11, // [11:21] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_catalog_v2_schedule_proto_init() }
@@ -1595,7 +1912,7 @@ func file_catalog_v2_schedule_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_catalog_v2_schedule_proto_rawDesc), len(file_catalog_v2_schedule_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -201,3 +201,55 @@ type Service struct{ repository VenueRepository }
 func NewService(repository VenueRepository) *Service {
 	return &Service{repository: repository}
 }
+
+// SubmitVenue lets the owner request publication of a DRAFT venue.
+func (s *Service) SubmitVenue(ctx context.Context, actorID, venueID string) (model.Venue, error) {
+	if strings.TrimSpace(actorID) == "" {
+		return model.Venue{}, identityException.ErrTenantForbidden
+	}
+	if strings.TrimSpace(venueID) == "" {
+		return model.Venue{}, identityException.ErrTenantInvalidInput
+	}
+	current, err := s.repository.AuthorizeVenue(ctx, actorID, venueID, true)
+	if err != nil {
+		return model.Venue{}, err
+	}
+	if current.Status != constant.VenueStatusDraft {
+		return model.Venue{}, identityException.ErrVenueStateConflict
+	}
+	return s.repository.TransitionVenueStatus(ctx, actorID, venueID, constant.VenueStatusDraft, constant.VenueStatusPendingApproval, "")
+}
+
+// ListVenuesForReview lists venues by status for platform admins.
+func (s *Service) ListVenuesForReview(ctx context.Context, status string) ([]model.Venue, error) {
+	if status == "" {
+		status = constant.VenueStatusPendingApproval
+	}
+	switch status {
+	case constant.VenueStatusPendingApproval, constant.VenueStatusPublished, constant.VenueStatusDraft, constant.VenueStatusSuspended:
+		return s.repository.ListVenuesByStatus(ctx, status)
+	default:
+		return nil, identityException.ErrTenantInvalidInput
+	}
+}
+
+// ReviewVenue publishes a pending venue or returns it to DRAFT.
+func (s *Service) ReviewVenue(ctx context.Context, adminID, venueID, decision, note string) (model.Venue, error) {
+	note = strings.TrimSpace(note)
+	if strings.TrimSpace(adminID) == "" || strings.TrimSpace(venueID) == "" || utf8.RuneCountInString(note) > 1000 || strings.ContainsRune(note, '\x00') {
+		return model.Venue{}, identityException.ErrTenantInvalidInput
+	}
+	if decision != constant.VenueStatusPublished && decision != constant.VenueStatusDraft {
+		return model.Venue{}, identityException.ErrTenantInvalidInput
+	}
+	return s.repository.TransitionVenueStatus(ctx, adminID, venueID, constant.VenueStatusPendingApproval, decision, note)
+}
+
+// SearchPublicVenues filters published venues by name or address.
+func (s *Service) SearchPublicVenues(ctx context.Context, query string) ([]model.Venue, error) {
+	query = strings.TrimSpace(query)
+	if utf8.RuneCountInString(query) > 100 {
+		return nil, identityException.ErrTenantInvalidInput
+	}
+	return s.repository.SearchPublicVenues(ctx, query)
+}

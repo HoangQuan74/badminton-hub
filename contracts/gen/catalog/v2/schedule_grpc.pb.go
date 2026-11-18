@@ -28,6 +28,7 @@ const (
 	CatalogScheduleService_ReplacePricingRules_FullMethodName     = "/badminton.catalog.v2.CatalogScheduleService/ReplacePricingRules"
 	CatalogScheduleService_QuotePrice_FullMethodName              = "/badminton.catalog.v2.CatalogScheduleService/QuotePrice"
 	CatalogScheduleService_GetCourtPlacement_FullMethodName       = "/badminton.catalog.v2.CatalogScheduleService/GetCourtPlacement"
+	CatalogScheduleService_ListPricedSlots_FullMethodName         = "/badminton.catalog.v2.CatalogScheduleService/ListPricedSlots"
 )
 
 // CatalogScheduleServiceClient is the client API for CatalogScheduleService service.
@@ -51,6 +52,9 @@ type CatalogScheduleServiceClient interface {
 	// GetCourtPlacement is for service callers (Booking) that must resolve a
 	// court's venue, tenant, interval and timezone from the owner.
 	GetCourtPlacement(ctx context.Context, in *GetCourtPlacementRequest, opts ...grpc.CallOption) (*CourtPlacementResponse, error)
+	// ListPricedSlots is for Booking: bookable-by-schedule slots with server
+	// prices for several venues on one date. Booking removes occupied slots.
+	ListPricedSlots(ctx context.Context, in *ListPricedSlotsRequest, opts ...grpc.CallOption) (*ListPricedSlotsResponse, error)
 }
 
 type catalogScheduleServiceClient struct {
@@ -151,6 +155,16 @@ func (c *catalogScheduleServiceClient) GetCourtPlacement(ctx context.Context, in
 	return out, nil
 }
 
+func (c *catalogScheduleServiceClient) ListPricedSlots(ctx context.Context, in *ListPricedSlotsRequest, opts ...grpc.CallOption) (*ListPricedSlotsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPricedSlotsResponse)
+	err := c.cc.Invoke(ctx, CatalogScheduleService_ListPricedSlots_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CatalogScheduleServiceServer is the server API for CatalogScheduleService service.
 // All implementations must embed UnimplementedCatalogScheduleServiceServer
 // for forward compatibility.
@@ -172,6 +186,9 @@ type CatalogScheduleServiceServer interface {
 	// GetCourtPlacement is for service callers (Booking) that must resolve a
 	// court's venue, tenant, interval and timezone from the owner.
 	GetCourtPlacement(context.Context, *GetCourtPlacementRequest) (*CourtPlacementResponse, error)
+	// ListPricedSlots is for Booking: bookable-by-schedule slots with server
+	// prices for several venues on one date. Booking removes occupied slots.
+	ListPricedSlots(context.Context, *ListPricedSlotsRequest) (*ListPricedSlotsResponse, error)
 	mustEmbedUnimplementedCatalogScheduleServiceServer()
 }
 
@@ -208,6 +225,9 @@ func (UnimplementedCatalogScheduleServiceServer) QuotePrice(context.Context, *Qu
 }
 func (UnimplementedCatalogScheduleServiceServer) GetCourtPlacement(context.Context, *GetCourtPlacementRequest) (*CourtPlacementResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetCourtPlacement not implemented")
+}
+func (UnimplementedCatalogScheduleServiceServer) ListPricedSlots(context.Context, *ListPricedSlotsRequest) (*ListPricedSlotsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListPricedSlots not implemented")
 }
 func (UnimplementedCatalogScheduleServiceServer) mustEmbedUnimplementedCatalogScheduleServiceServer() {
 }
@@ -393,6 +413,24 @@ func _CatalogScheduleService_GetCourtPlacement_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CatalogScheduleService_ListPricedSlots_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPricedSlotsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CatalogScheduleServiceServer).ListPricedSlots(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CatalogScheduleService_ListPricedSlots_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CatalogScheduleServiceServer).ListPricedSlots(ctx, req.(*ListPricedSlotsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CatalogScheduleService_ServiceDesc is the grpc.ServiceDesc for CatalogScheduleService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -435,6 +473,10 @@ var CatalogScheduleService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetCourtPlacement",
 			Handler:    _CatalogScheduleService_GetCourtPlacement_Handler,
+		},
+		{
+			MethodName: "ListPricedSlots",
+			Handler:    _CatalogScheduleService_ListPricedSlots_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

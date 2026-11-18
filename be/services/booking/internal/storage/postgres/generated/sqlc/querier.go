@@ -13,18 +13,31 @@ import (
 type Querier interface {
 	// The domain authorizes the venue scope before these queries run.
 	ClaimIdempotencyKey(ctx context.Context, arg ClaimIdempotencyKeyParams) (int64, error)
+	DeactivateOccupancies(ctx context.Context, ids []uuid.UUID) error
 	DeactivateOccupancy(ctx context.Context, arg DeactivateOccupancyParams) (int64, error)
+	ExpireHolds(ctx context.Context, ids []uuid.UUID) error
+	// Lazy expiry under the court lock so a stale hold never blocks a new one.
+	ExpireOverdueHoldsForCourt(ctx context.Context, courtID uuid.UUID) ([]uuid.UUID, error)
+	GetBooking(ctx context.Context, id uuid.UUID) (GetBookingRow, error)
 	GetCourtBlock(ctx context.Context, id uuid.UUID) (GetCourtBlockRow, error)
 	GetIdempotencyKey(ctx context.Context, arg GetIdempotencyKeyParams) (GetIdempotencyKeyRow, error)
+	InsertBooking(ctx context.Context, arg InsertBookingParams) error
+	InsertBookingTransition(ctx context.Context, arg InsertBookingTransitionParams) error
 	InsertCourtBlock(ctx context.Context, arg InsertCourtBlockParams) error
 	InsertCourtOccupancy(ctx context.Context, arg InsertCourtOccupancyParams) error
+	// Overdue holds are ignored so availability is correct even before expiry runs.
+	ListActiveOccupanciesForVenues(ctx context.Context, arg ListActiveOccupanciesForVenuesParams) ([]ListActiveOccupanciesForVenuesRow, error)
 	ListCourtBlocksByVenueDate(ctx context.Context, arg ListCourtBlocksByVenueDateParams) ([]ListCourtBlocksByVenueDateRow, error)
+	// Keyset pagination on (created_at, id) descending.
+	ListCustomerBookings(ctx context.Context, arg ListCustomerBookingsParams) ([]ListCustomerBookingsRow, error)
 	ListOverlappingOccupancies(ctx context.Context, arg ListOverlappingOccupanciesParams) ([]ListOverlappingOccupanciesRow, error)
 	// Serializes writers per court so concurrent conflicting inserts report an
 	// exclusion violation instead of deadlocking; the constraint stays authoritative.
 	LockCourtTimeline(ctx context.Context, courtID uuid.UUID) error
+	LockOverdueHolds(ctx context.Context, rowLimit int32) ([]uuid.UUID, error)
 	MarkCourtBlockReleased(ctx context.Context, arg MarkCourtBlockReleasedParams) error
 	SetIdempotencyResource(ctx context.Context, arg SetIdempotencyResourceParams) error
+	TryJobLock(ctx context.Context, job string) (bool, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -17,4 +17,5 @@ var TenantGRPCMapper = grpcError.NewErrorMapper(
 	grpcError.MatchError(ErrTenantSlugConflict, codes.AlreadyExists, "organization slug already exists"),
 	grpcError.MatchError(ErrTenantVenueSlugConflict, codes.AlreadyExists, "venue slug already exists"),
 	grpcError.MatchError(ErrTenantStateConflict, codes.FailedPrecondition, "organization state conflict"),
+	grpcError.MatchError(ErrVenueStateConflict, codes.FailedPrecondition, "venue state conflict"),
 )

@@ -24,3 +24,11 @@ type CourtTimeConflictError struct {
 func (e *CourtTimeConflictError) Error() string { return ErrCourtTimeUnavailable.Error() }
 
 func (e *CourtTimeConflictError) Unwrap() error { return ErrCourtTimeUnavailable }
+
+var (
+	ErrBookingSlotUnavailable = errors.New("booking slot is unavailable")
+	ErrPriceNotConfigured     = errors.New("price is not configured for the requested time")
+	ErrOutsideOperatingHours  = errors.New("requested time is outside operating hours")
+	ErrInvalidSlotAlignment   = errors.New("requested time does not match the court slot interval")
+	ErrServiceCallerForbidden = errors.New("service caller is not allowed")
+)

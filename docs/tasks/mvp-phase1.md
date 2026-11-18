@@ -32,7 +32,7 @@ Staff: lịch ngày ─► tạo booking walk-in (cùng luật chống trùng) �
 | 1.3 | Authorization snapshot trong JWT, Gateway xác thực, Catalog tự kiểm quyền | ✅ |
 | 1.4 | Owner đăng ký tổ chức, admin duyệt | ✅ |
 | 1.5 | Owner gán staff cho tổ chức hoặc venue | ✅ |
-| 1.6 | Booking (và Payment, nếu tách service) kiểm quyền từ snapshot giống Catalog | ⬜ |
+| 1.6 | Booking (và Payment, nếu tách service) kiểm quyền từ snapshot giống Catalog | ✅ Booking (khách, staff) và Cron/Payment dùng context ký riêng; Payment áp dụng khi làm mục 5 |
 
 ## 2. Thiết lập venue (Owner)
 
@@ -45,28 +45,28 @@ Staff: lịch ngày ─► tạo booking walk-in (cùng luật chống trùng) �
 | 2.5 | **Bảng giá**: ngày thường, cuối tuần, giờ cao điểm; server tự tính giá — Catalog | ✅ |
 | 2.6 | **Khoá sân** (bảo trì, thuê riêng) và chặn trùng với booking — Booking | ✅ timeline chung `court_occupancies`; booking (4.x) sẽ dùng lại |
 | 2.7 | Chính sách huỷ: MVP dùng `DEFAULT_V1` cố định (mục 6), FE chỉ hiển thị | ✅ hiển thị; áp dụng khi làm 6.x |
-| 2.8 | Venue chỉ public sau khi admin duyệt | 🟡 tổ chức đã có duyệt; còn kiểm cờ publish của venue |
+| 2.8 | Venue chỉ public sau khi admin duyệt | ✅ owner gửi duyệt, admin duyệt/trả lại — [booking-hold.md](booking-hold.md) |
 
 ## 3. Tìm sân (Khách)
 
 | # | Chức năng | Trạng thái |
 |---|-----------|-----------|
 | 3.1 | Danh sách và chi tiết venue public: địa chỉ, ảnh, sân | ✅ |
-| 3.2 | Chi tiết hiển thị thêm giờ mở cửa, chính sách huỷ | 🟡 có trên thẻ venue ở trang user; chưa có trang chi tiết |
-| 3.3 | Tìm theo vị trí, ngày, giờ, giá | ⬜ |
-| 3.4 | **API slot trống**: theo venue, ngày, giờ bắt đầu/kết thúc; trả về sân trống + giá do server tính. Trừ giờ đóng cửa, slot trong quá khứ, khoá sân, booking đang hoạt động | ⬜ |
+| 3.2 | Chi tiết hiển thị thêm giờ mở cửa, chính sách huỷ | ✅ trang `/venues/:id` có giờ mở cửa, chính sách huỷ, lưới slot |
+| 3.3 | Tìm theo vị trí, ngày, giờ, giá | ✅ theo chữ + ngày giờ + giá (không có toạ độ) |
+| 3.4 | **API slot trống**: theo venue, ngày, giờ bắt đầu/kết thúc; trả về sân trống + giá do server tính. Trừ giờ đóng cửa, slot trong quá khứ, khoá sân, booking đang hoạt động | ✅ |
 
 ## 4. Đặt sân: giữ chỗ và booking (service Booking, chưa có code)
 
 | # | Chức năng | Trạng thái |
 |---|-----------|-----------|
-| 4.1 | Schema và migration `booking`; config `BOOKING_*`; gRPC contract `booking/v1`; route ở User Gateway | 🟡 service đã dựng (khoá sân); còn contract/route cho hold |
-| 4.2 | **Tạo hold** 5 phút → `PENDING_PAYMENT`; bắt buộc `Idempotency-Key`; lưu snapshot giá | ⬜ |
-| 4.3 | **Chống trùng ở PostgreSQL**: exclusion constraint trên khoảng `[start, end)` của các booking đang hoạt động và khoá sân. Trùng thì trả `BOOKING_SLOT_UNAVAILABLE` | 🟡 constraint + khoá theo sân đã có; còn insert `kind = BOOKING` |
-| 4.4 | Kiểm tra trước khi giữ: slot nằm trong giờ mở cửa, không ở quá khứ, khớp bước slot của venue | ⬜ |
-| 4.5 | State machine phía server, mỗi lần chuyển trạng thái ghi actor, thời gian, trạng thái trước/sau, lý do | ⬜ |
-| 4.6 | Khách xem chi tiết và lịch sử booking của mình | ⬜ |
-| 4.7 | **Hold hết hạn**: Cron chuyển `EXPIRED` dựa trên dữ liệu DB (không chỉ dựa TTL Redis), có distributed lock, job idempotent | ⬜ |
+| 4.1 | Schema và migration `booking`; config `BOOKING_*`; gRPC contract `booking/v1`; route ở User Gateway | ✅ service Booking + contract `booking/v1` + route Gateway |
+| 4.2 | **Tạo hold** 5 phút → `PENDING_PAYMENT`; bắt buộc `Idempotency-Key`; lưu snapshot giá | ✅ |
+| 4.3 | **Chống trùng ở PostgreSQL**: exclusion constraint trên khoảng `[start, end)` của các booking đang hoạt động và khoá sân. Trùng thì trả `BOOKING_SLOT_UNAVAILABLE` | ✅ chung `court_occupancies` với khoá sân; trả `BOOKING_SLOT_UNAVAILABLE` |
+| 4.4 | Kiểm tra trước khi giữ: slot nằm trong giờ mở cửa, không ở quá khứ, khớp bước slot của venue | ✅ (Catalog `QuotePrice` kiểm giờ mở cửa/bước slot; Booking chặn quá khứ) |
+| 4.5 | State machine phía server, mỗi lần chuyển trạng thái ghi actor, thời gian, trạng thái trước/sau, lý do | ✅ state machine + `booking_transitions` |
+| 4.6 | Khách xem chi tiết và lịch sử booking của mình | ✅ |
+| 4.7 | **Hold hết hạn**: Cron chuyển `EXPIRED` dựa trên dữ liệu DB (không chỉ dựa TTL Redis), có distributed lock, job idempotent | ✅ service Cron + hết hạn lười dưới khoá sân |
 
 ## 5. Thanh toán (mock)
 
@@ -152,6 +152,6 @@ integration test cho các luồng quan trọng, CI, observability cơ bản.
 
 - ~~Giá và giờ mở cửa thuộc service nào?~~ Đã chốt: Catalog sở hữu giờ mở cửa và giá,
   Booking sở hữu khoá sân (theo `docs/design/06-microservice-migration.md`).
-- Payment là module bên trong Booking hay service riêng?
-  `docs/design/06-microservice-migration.md` xem Booking/Payment là các bước tách sau.
+- ~~Payment là module bên trong Booking hay service riêng?~~ Đã chốt: **service riêng**
+  (khung đã dựng; logic làm ở mục 5).
 - Khi nào chuyển `CHECKED_IN` → `COMPLETED`: Cron tự chuyển lúc hết giờ hay staff bấm tay?

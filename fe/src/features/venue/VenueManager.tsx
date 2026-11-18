@@ -1,4 +1,4 @@
-import { TenantStatus } from '@/constants/domain'
+import { TenantStatus, VenueStatus } from '@/constants/domain'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/lib/use-i18n'
@@ -31,8 +31,9 @@ export function VenueManager() {
       else await refresh()
     }
   })
+  const submitVenue = useMutation({ mutationFn: venueApi.submit, onSuccess: refresh })
   const archive = useMutation({ mutationFn: venueApi.archive, onSuccess: () => { setEditing(null); setPayload(empty); refreshAccess.mutate() } })
-  const busy = save.isPending || archive.isPending || refreshAccess.isPending
+  const busy = save.isPending || archive.isPending || refreshAccess.isPending || submitVenue.isPending
   const submit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (selectedOrganizationId) save.mutate() }
 
   return <section className="portal-panel resource-manager" id="venue-management">
@@ -54,11 +55,13 @@ export function VenueManager() {
       </fieldset>
     </form>}
     {(save.isError || archive.isError) && <p className="form-error" role="alert">{t('venue.error')}</p>}
+    {submitVenue.isError && <p className="form-error" role="alert">{t('venue.submitError')}</p>}
+    {submitVenue.isSuccess && <p className="form-success" role="status">{t('venue.submitted')}</p>}
     {refreshAccess.isError && <div role="alert"><p>{t('venue.accessRefreshError')}</p><button className="secondary-button" type="button" onClick={() => refreshAccess.mutate()}>{t('user.retry')}</button></div>}
     {venues.isSuccess && venues.data.length === 0 && <p>{t('crud.empty')}</p>}
     <ul className="resource-list">{venues.data?.map((venue) => <li key={venue.id}>
       <div><strong>{venue.name}</strong><p>{venue.address}</p><p className="panel-muted">{venue.slug} · {venue.status}</p></div>
-      <div className="resource-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => { save.reset(); archive.reset(); setEditing(venue); setPayload({ name: venue.name, slug: venue.slug, address: venue.address, timezone: venue.timezone }) }}>{t('crud.edit')}</button><button className="text-button" type="button" disabled={busy} onClick={() => { if (window.confirm(t('venue.archiveConfirm', { name: venue.name }))) archive.mutate(venue.id) }}>{t('tenant.archive')}</button></div>
+      <div className="resource-actions"><button className="secondary-button" type="button" disabled={busy} onClick={() => { save.reset(); archive.reset(); setEditing(venue); setPayload({ name: venue.name, slug: venue.slug, address: venue.address, timezone: venue.timezone }) }}>{t('crud.edit')}</button>{venue.status === VenueStatus.Draft && <button className="primary-button" type="button" disabled={busy} onClick={() => { if (window.confirm(t('venue.submitConfirm', { name: venue.name }))) submitVenue.mutate(venue.id) }}>{t('venue.submit')}</button>}<button className="text-button" type="button" disabled={busy} onClick={() => { if (window.confirm(t('venue.archiveConfirm', { name: venue.name }))) archive.mutate(venue.id) }}>{t('tenant.archive')}</button></div>
     </li>)}</ul>
   </section>
 }

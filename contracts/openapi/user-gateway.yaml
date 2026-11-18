@@ -16,6 +16,8 @@ tags:
     description: Venue operating hours and date exceptions owned by Catalog.
   - name: Pricing
     description: Venue pricing rules and server-side price quotes owned by Catalog.
+  - name: Booking
+    description: Search, availability, customer holds and history owned by Booking.
   - name: CourtBlock
     description: Court maintenance and private-use blocks owned by Booking.
 paths:
@@ -834,6 +836,156 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/VenueScheduleResponse'}
         '404': {description: Venue not published.}
+  /api/v1/tenant/venues/{venue_id}/submit:
+    post:
+      operationId: submitTenantVenue
+      tags: [Tenant]
+      x-implementation-status: implemented
+      description: Owner submits a DRAFT venue for admin review (PENDING_APPROVAL).
+      parameters: [{$ref: '#/components/parameters/VenueId'}]
+      responses:
+        '200': {description: 'Venue submitted; body is {venue}.'}
+        '403': {description: Owner role required.}
+        '409': {description: VENUE_STATE_CONFLICT; only DRAFT venues can be submitted.}
+  /api/v1/venue-search:
+    get:
+      operationId: searchVenues
+      tags: [Booking]
+      x-implementation-status: implemented
+      security: []
+      description: |
+        Text search over published venues (name or address). With `date`, only
+        venues with free slots in the optional [start, end] window are returned,
+        with the slot count and minimum slot price; `max_price` filters by it.
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
+        - {name: date, in: query, schema: {type: string, format: date}}
+        - {name: start, in: query, schema: {$ref: '#/components/schemas/LocalTime'}}
+        - {name: end, in: query, schema: {$ref: '#/components/schemas/LocalTime'}}
+        - {name: duration, in: query, schema: {type: integer, minimum: 0, description: Minutes; 0 = court interval}}
+        - {name: max_price, in: query, schema: {type: integer, format: int64, minimum: 0}}
+      responses:
+        '200':
+          description: Matching venues.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+                        slug: {type: string}
+                        address: {type: string}
+                        timezone: {type: string}
+                        available_slots: {type: integer, nullable: true}
+                        min_price_vnd: {type: integer, format: int64, nullable: true}
+        '400': {description: Invalid filters.}
+  /api/v1/venues/{venue_id}/availability:
+    get:
+      operationId: getVenueAvailability
+      tags: [Booking]
+      x-implementation-status: implemented
+      security: []
+      description: Free, priced, future slots of a published venue on one venue-local date. Overdue holds do not hide slots.
+      parameters:
+        - {$ref: '#/components/parameters/VenueId'}
+        - {name: date, in: query, required: true, schema: {type: string, format: date}}
+        - {name: duration, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: Available slots.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  venue_id: {type: string, format: uuid}
+                  timezone: {type: string}
+                  date: {type: string, format: date}
+                  slots:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        court_id: {type: string, format: uuid}
+                        court_name: {type: string}
+                        start: {$ref: '#/components/schemas/LocalTime'}
+                        end: {$ref: '#/components/schemas/LocalTime'}
+                        starts_at: {type: string, format: date-time}
+                        ends_at: {type: string, format: date-time}
+                        total_vnd: {type: integer, format: int64}
+        '404': {description: Venue not published.}
+  /api/v1/bookings:
+    post:
+      operationId: createHold
+      tags: [Booking]
+      x-implementation-status: implemented
+      description: |
+        Hold a court for the signed-in customer (PENDING_PAYMENT, 5 minutes by
+        default). The server prices and snapshots the slot; repeating the same
+        Idempotency-Key replays the first result.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 8, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [court_id, date, start, end]
+              additionalProperties: false
+              properties:
+                court_id: {type: string, format: uuid}
+                date: {type: string, format: date}
+                start: {$ref: '#/components/schemas/LocalTime'}
+                end: {$ref: '#/components/schemas/LocalTime'}
+      responses:
+        '201':
+          description: Hold created or replayed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingResponse'}
+        '400': {description: Invalid request or start in the past.}
+        '401': {description: Sign-in required.}
+        '404': {description: Court or venue not bookable.}
+        '409': {description: BOOKING_SLOT_UNAVAILABLE.}
+        '422': {description: PRICE_NOT_CONFIGURED, OUTSIDE_OPERATING_HOURS, INVALID_SLOT_ALIGNMENT or IDEMPOTENCY_KEY_REUSED.}
+        '503': {description: DEPENDENCY_UNAVAILABLE.}
+    get:
+      operationId: listMyBookings
+      tags: [Booking]
+      x-implementation-status: implemented
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Newest first; pass next_cursor to continue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Booking'}}
+                  next_cursor: {type: string, nullable: true}
+  /api/v1/bookings/{booking_id}:
+    get:
+      operationId: getMyBooking
+      tags: [Booking]
+      x-implementation-status: implemented
+      parameters: [{name: booking_id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200':
+          description: The customer's booking.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingResponse'}
+        '404': {description: BOOKING_NOT_FOUND (also for other customers' bookings).}
   /api/v1/tenant/auth/login:
     post:
       operationId: tenantLogin
@@ -1478,6 +1630,36 @@ components:
       type: object
       properties:
         block: {$ref: '#/components/schemas/CourtBlock'}
+    Booking:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        court_id: {type: string, format: uuid}
+        venue_id: {type: string, format: uuid}
+        status: {type: string, enum: [PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED, CHECKED_IN, COMPLETED, CANCELLED]}
+        date: {type: string, format: date}
+        start: {$ref: '#/components/schemas/LocalTime'}
+        end: {$ref: '#/components/schemas/LocalTime'}
+        timezone: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        hold_expires_at: {type: string, format: date-time, nullable: true}
+        total_vnd: {type: integer, format: int64}
+        price_lines:
+          type: array
+          items:
+            type: object
+            properties:
+              start: {$ref: '#/components/schemas/LocalTime'}
+              end: {$ref: '#/components/schemas/LocalTime'}
+              price_per_hour_vnd: {type: integer, format: int64}
+              amount_vnd: {type: integer, format: int64}
+        cancellation_policy: {type: string, example: DEFAULT_V1}
+        created_at: {type: string, format: date-time}
+    BookingResponse:
+      type: object
+      properties:
+        booking: {$ref: '#/components/schemas/Booking'}
     CourtBlockListResponse:
       type: object
       properties:

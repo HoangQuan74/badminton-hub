@@ -1,9 +1,19 @@
 # Payment service
 
-This is the Payment ownership boundary. When implemented, it will own the
-`payment` PostgreSQL schema, handlers, domain rules, adapters,
-`PAYMENT_DATABASE_URL`, `PAYMENT_REDIS_URL`, and the migrations under
-`migrations/`. It must not query another service's schema; use gRPC for synchronous calls and Kafka
-events for asynchronous work.
+Payment owns payment intents, provider callbacks, refunds and payouts in the
+`payment` schema. It never writes booking state.
 
-The service is not deployed yet.
+Status: **skeleton**. The process starts, applies its migration
+(`payment_intents`, `provider_callbacks`) and registers the `payment/v1`
+contract; business RPCs answer `Unimplemented` until MVP section 5.
+
+Planned boundary (see `docs/tasks/booking-hold.md`):
+
+1. `CreatePaymentIntent(booking_id)` reads the amount from
+   `Booking.GetPayableBooking` (signed with `PAYMENT_BOOKING_CONTEXT_SECRET`);
+   clients never send amounts.
+2. `HandleProviderCallback` verifies the provider signature and deduplicates by
+   provider event ID.
+3. Payment publishes `payment.succeeded.v1` / `payment.failed.v1`
+   (`contracts/events`); Booking consumes them idempotently and moves the hold to
+   `CONFIRMED` or `PAYMENT_FAILED`.

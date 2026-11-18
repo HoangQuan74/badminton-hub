@@ -8,6 +8,8 @@ type Venue struct {
 	Address        string
 	Timezone       string
 	Status         string
+	// OrganizationName is filled only for admin review listings.
+	OrganizationName string
 }
 
 type VenueOrganizationAccess struct {

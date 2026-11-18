@@ -1,4 +1,5 @@
 import { TenantRegistrationQueue } from '@/features/tenant/TenantRegistrationQueue'
+import { VenueReviewQueue } from '@/features/venue/VenueReviewQueue'
 import { PermissionManager } from '@/features/permission/PermissionManager'
 import { RoleManager } from '@/features/role/RoleManager'
 import { StaffManager } from '@/features/staff/StaffManager'
@@ -62,6 +63,7 @@ export function AdminDashboardPage() {
       </section>
 
       {user.is_admin && <TenantRegistrationQueue />}
+      {user.is_admin && <VenueReviewQueue />}
 
       <section className="portal-panel two-column-panels" id="venues">
         <div><p className="eyebrow">{t('portal.monitoring')}</p><h2>{t('portal.venuesAndCourts')}</h2><p className="panel-muted">{t('portal.venueBookingDescription')}</p><button className="panel-link" type="button" disabled>{t('portal.openMonitoring')} <span aria-hidden="true">→</span></button></div>

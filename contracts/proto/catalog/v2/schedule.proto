@@ -21,6 +21,9 @@ service CatalogScheduleService {
   // GetCourtPlacement is for service callers (Booking) that must resolve a
   // court's venue, tenant, interval and timezone from the owner.
   rpc GetCourtPlacement(GetCourtPlacementRequest) returns (CourtPlacementResponse);
+  // ListPricedSlots is for Booking: bookable-by-schedule slots with server
+  // prices for several venues on one date. Booking removes occupied slots.
+  rpc ListPricedSlots(ListPricedSlotsRequest) returns (ListPricedSlotsResponse);
 }
 
 message GetVenueScheduleRequest { string venue_id = 1; }
@@ -151,3 +154,30 @@ message CourtPlacementResponse {
   string timezone = 6;
   string venue_status = 7;
 }
+
+message ListPricedSlotsRequest {
+  repeated string venue_ids = 1;   // at most 50
+  string local_date = 2;           // YYYY-MM-DD in each venue's timezone
+  int32 duration_minutes = 3;      // 0 = each court's slot interval
+  int32 from_minute = 4;           // slots must start at or after this minute
+  int32 to_minute = 5;             // and end at or before it; 0 = closing time
+}
+
+message PricedSlot {
+  string court_id = 1;
+  string court_name = 2;
+  int32 start_minute = 3;
+  int32 end_minute = 4;
+  string starts_at = 5; // RFC 3339 UTC
+  string ends_at = 6;
+  int64 total_vnd = 7;
+}
+
+message VenueSlots {
+  string venue_id = 1;
+  string timezone = 2;
+  string local_date = 3;
+  repeated PricedSlot slots = 4;
+}
+
+message ListPricedSlotsResponse { repeated VenueSlots items = 1; }

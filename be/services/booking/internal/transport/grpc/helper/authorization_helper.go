@@ -48,3 +48,39 @@ func (*Authorizer) RequireTenantActor(ctx context.Context) (model.Actor, error) 
 	}
 	return actor, nil
 }
+
+// RequireCustomer accepts any signed-in non-admin user from the User Gateway.
+func (a *Authorizer) RequireCustomer(ctx context.Context) (model.Actor, error) {
+	actor, err := a.RequireTenantActor(ctx)
+	if err != nil {
+		return model.Actor{}, err
+	}
+	if actor.IsAdmin {
+		return model.Actor{}, status.Error(codes.PermissionDenied, "customer account required")
+	}
+	return actor, nil
+}
+
+// RequireGateway accepts public reads relayed by the User Gateway.
+func (*Authorizer) RequireGateway(ctx context.Context) error {
+	claims, ok := authcontext.FromContext(ctx)
+	if !ok {
+		return ErrAuthenticationRequired
+	}
+	if claims.Issuer != platformService.UserGateway {
+		return ErrInvalidCredentials
+	}
+	return nil
+}
+
+// RequireServiceCaller accepts only context signed by the named service.
+func (*Authorizer) RequireServiceCaller(ctx context.Context, service string) error {
+	claims, ok := authcontext.FromContext(ctx)
+	if !ok {
+		return ErrAuthenticationRequired
+	}
+	if claims.Issuer != service {
+		return status.Error(codes.PermissionDenied, "service caller is not allowed")
+	}
+	return nil
+}

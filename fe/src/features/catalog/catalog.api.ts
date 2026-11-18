@@ -37,6 +37,10 @@ export const catalogApi = {
     const { data } = await publicHttp.get<ListResponse<Venue>>('/api/v1/venues')
     return mapVenueList(data)
   },
+  async getPublicVenue(venueId: string) {
+    const { data } = await publicHttp.get<{ venue: Venue }>(`/api/v1/venues/${venueId}`)
+    return { ...data.venue, courts: data.venue.courts ?? [] }
+  },
   async listTenantVenues() {
     const { data } = await http.get<ListResponse<Venue>>('/api/v1/tenant/venues')
     return mapVenueList(data)

@@ -67,6 +67,9 @@ func (p *pricingServiceStub) QuoteForCourt(context.Context, pricing.QuoteInput) 
 	p.serviceQuotes++
 	return model.PriceQuote{TotalVND: 2}, nil
 }
+func (*pricingServiceStub) ListPricedSlots(context.Context, pricing.SlotQuery) ([]model.VenueSlots, error) {
+	return []model.VenueSlots{{VenueID: "venue"}}, nil
+}
 func (*pricingServiceStub) GetCourtPlacement(_ context.Context, courtID string) (model.CourtPlacement, error) {
 	return model.CourtPlacement{CourtID: courtID, VenueID: "venue"}, nil
 }

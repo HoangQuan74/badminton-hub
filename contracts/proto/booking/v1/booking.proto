@@ -1,0 +1,129 @@
+syntax = "proto3";
+
+package badminton.booking.v1;
+
+option go_package = "github.com/kainguyen/badminton-hub/contracts/gen/booking/v1;bookingv1";
+
+// BookingService owns holds, bookings and their state machine on the shared
+// court timeline. Prices come from Catalog quotes and are snapshotted; clients
+// never send amounts. Times are venue-local dates and minutes of day.
+service BookingService {
+  // Customer commands and reads (User Gateway context with a snapshot).
+  rpc CreateHold(CreateHoldRequest) returns (BookingResponse);
+  rpc GetMyBooking(GetBookingRequest) returns (BookingResponse);
+  rpc ListMyBookings(ListMyBookingsRequest) returns (ListBookingsResponse);
+
+  // Public reads (User Gateway context without a user).
+  rpc GetAvailability(GetAvailabilityRequest) returns (AvailabilityResponse);
+  rpc SearchAvailability(SearchAvailabilityRequest) returns (SearchAvailabilityResponse);
+
+  // Service callers.
+  rpc ExpireHolds(ExpireHoldsRequest) returns (ExpireHoldsResponse);           // Cron
+  rpc GetPayableBooking(GetBookingRequest) returns (PayableBookingResponse);  // Payment
+}
+
+message CreateHoldRequest {
+  string court_id = 1;
+  string local_date = 2;
+  int32 start_minute = 3;
+  int32 end_minute = 4;
+  string idempotency_key = 5;
+}
+
+message GetBookingRequest { string booking_id = 1; }
+
+message ListMyBookingsRequest {
+  int32 limit = 1;     // 1..50, default 20
+  string cursor = 2;   // opaque; from next_cursor
+}
+
+message PriceLine {
+  int32 start_minute = 1;
+  int32 end_minute = 2;
+  int64 price_per_hour_vnd = 3;
+  int64 amount_vnd = 4;
+}
+
+message Booking {
+  string id = 1;
+  string court_id = 2;
+  string venue_id = 3;
+  string organization_id = 4;
+  string status = 5;            // PENDING_PAYMENT, CONFIRMED, PAYMENT_FAILED, EXPIRED, CHECKED_IN, COMPLETED, CANCELLED
+  string source = 6;            // ONLINE or WALK_IN
+  string local_date = 7;
+  int32 start_minute = 8;
+  int32 end_minute = 9;
+  string timezone = 10;
+  string starts_at = 11;        // RFC 3339 UTC
+  string ends_at = 12;
+  string hold_expires_at = 13;  // empty unless PENDING_PAYMENT
+  int64 total_amount_vnd = 14;
+  repeated PriceLine price_lines = 15;
+  string cancellation_policy_code = 16;
+  string created_at = 17;
+}
+
+message BookingResponse { Booking booking = 1; }
+
+message ListBookingsResponse {
+  repeated Booking items = 1;
+  string next_cursor = 2;
+}
+
+message GetAvailabilityRequest {
+  string venue_id = 1;
+  string local_date = 2;
+  int32 duration_minutes = 3;   // 0 = each court's slot interval
+}
+
+message AvailableSlot {
+  string court_id = 1;
+  string court_name = 2;
+  int32 start_minute = 3;
+  int32 end_minute = 4;
+  string starts_at = 5;
+  string ends_at = 6;
+  int64 total_vnd = 7;
+}
+
+message AvailabilityResponse {
+  string venue_id = 1;
+  string timezone = 2;
+  string local_date = 3;
+  repeated AvailableSlot slots = 4;
+}
+
+message SearchAvailabilityRequest {
+  repeated string venue_ids = 1;   // at most 50
+  string local_date = 2;
+  int32 from_minute = 3;
+  int32 to_minute = 4;             // 0 = closing time
+  int32 duration_minutes = 5;
+}
+
+message VenueAvailability {
+  string venue_id = 1;
+  int32 available_slots = 2;
+  int64 min_price_vnd = 3;         // 0 when no slot is available
+}
+
+message SearchAvailabilityResponse { repeated VenueAvailability items = 1; }
+
+message ExpireHoldsRequest { int32 limit = 1; }
+
+message ExpireHoldsResponse {
+  int32 expired = 1;
+  bool skipped = 2;   // another runner holds the job lock
+}
+
+message PayableBookingResponse {
+  string booking_id = 1;
+  string customer_id = 2;
+  string organization_id = 3;
+  string venue_id = 4;
+  string status = 5;
+  int64 total_amount_vnd = 6;
+  string hold_expires_at = 7;
+  bool payable = 8;   // PENDING_PAYMENT and the hold has not expired
+}

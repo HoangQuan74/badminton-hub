@@ -214,6 +214,17 @@ func (q *Queries) GetIdentityPublicVenueBySlug(ctx context.Context, slug string)
 	return i, err
 }
 
+const getIdentityVenueStatus = `-- name: GetIdentityVenueStatus :one
+SELECT status FROM identity.venues WHERE id = $1
+`
+
+func (q *Queries) GetIdentityVenueStatus(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getIdentityVenueStatus, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const getVenueOrganizationAccess = `-- name: GetVenueOrganizationAccess :one
 SELECT o.status,m.role
 FROM identity.organizations o
@@ -237,6 +248,32 @@ func (q *Queries) GetVenueOrganizationAccess(ctx context.Context, arg GetVenueOr
 	var i GetVenueOrganizationAccessRow
 	err := row.Scan(&i.Status, &i.Role)
 	return i, err
+}
+
+const insertIdentityVenueReview = `-- name: InsertIdentityVenueReview :exec
+INSERT INTO identity.venue_reviews (id, venue_id, actor_id, from_status, to_status, note)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertIdentityVenueReviewParams struct {
+	ID         uuid.UUID `json:"id"`
+	VenueID    uuid.UUID `json:"venue_id"`
+	ActorID    uuid.UUID `json:"actor_id"`
+	FromStatus string    `json:"from_status"`
+	ToStatus   string    `json:"to_status"`
+	Note       string    `json:"note"`
+}
+
+func (q *Queries) InsertIdentityVenueReview(ctx context.Context, arg InsertIdentityVenueReviewParams) error {
+	_, err := q.db.Exec(ctx, insertIdentityVenueReview,
+		arg.ID,
+		arg.VenueID,
+		arg.ActorID,
+		arg.FromStatus,
+		arg.ToStatus,
+		arg.Note,
+	)
+	return err
 }
 
 const listIdentityPublicVenues = `-- name: ListIdentityPublicVenues :many
@@ -333,6 +370,139 @@ func (q *Queries) ListIdentityTenantVenues(ctx context.Context, actorID uuid.UUI
 		return nil, err
 	}
 	return items, nil
+}
+
+const listIdentityVenuesByStatus = `-- name: ListIdentityVenuesByStatus :many
+SELECT v.id, v.organization_id, v.name, v.slug, v.address, v.timezone, v.status, o.name AS organization_name
+FROM identity.venues AS v JOIN identity.organizations AS o ON o.id = v.organization_id
+WHERE v.status = $1
+ORDER BY v.updated_at, v.id
+LIMIT 200
+`
+
+type ListIdentityVenuesByStatusRow struct {
+	ID               uuid.UUID `json:"id"`
+	OrganizationID   uuid.UUID `json:"organization_id"`
+	Name             string    `json:"name"`
+	Slug             string    `json:"slug"`
+	Address          string    `json:"address"`
+	Timezone         string    `json:"timezone"`
+	Status           string    `json:"status"`
+	OrganizationName string    `json:"organization_name"`
+}
+
+func (q *Queries) ListIdentityVenuesByStatus(ctx context.Context, status string) ([]ListIdentityVenuesByStatusRow, error) {
+	rows, err := q.db.Query(ctx, listIdentityVenuesByStatus, status)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIdentityVenuesByStatusRow{}
+	for rows.Next() {
+		var i ListIdentityVenuesByStatusRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Name,
+			&i.Slug,
+			&i.Address,
+			&i.Timezone,
+			&i.Status,
+			&i.OrganizationName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchIdentityPublicVenues = `-- name: SearchIdentityPublicVenues :many
+SELECT v.id, v.organization_id, v.name, v.slug, v.address, v.timezone, v.status
+FROM identity.venues AS v JOIN identity.organizations AS o ON o.id = v.organization_id
+WHERE v.status = 'PUBLISHED' AND o.status = 'ACTIVE'
+  AND ($1::text = '' OR v.name ILIKE '%' || $1::text || '%' OR v.address ILIKE '%' || $1::text || '%')
+ORDER BY v.name
+LIMIT 50
+`
+
+type SearchIdentityPublicVenuesRow struct {
+	ID             uuid.UUID `json:"id"`
+	OrganizationID uuid.UUID `json:"organization_id"`
+	Name           string    `json:"name"`
+	Slug           string    `json:"slug"`
+	Address        string    `json:"address"`
+	Timezone       string    `json:"timezone"`
+	Status         string    `json:"status"`
+}
+
+func (q *Queries) SearchIdentityPublicVenues(ctx context.Context, query string) ([]SearchIdentityPublicVenuesRow, error) {
+	rows, err := q.db.Query(ctx, searchIdentityPublicVenues, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchIdentityPublicVenuesRow{}
+	for rows.Next() {
+		var i SearchIdentityPublicVenuesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Name,
+			&i.Slug,
+			&i.Address,
+			&i.Timezone,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const transitionIdentityVenueStatus = `-- name: TransitionIdentityVenueStatus :one
+UPDATE identity.venues SET status = $1, updated_at = NOW()
+WHERE id = $2 AND status = $3
+RETURNING id, organization_id, name, slug, address, timezone, status
+`
+
+type TransitionIdentityVenueStatusParams struct {
+	ToStatus   string    `json:"to_status"`
+	VenueID    uuid.UUID `json:"venue_id"`
+	FromStatus string    `json:"from_status"`
+}
+
+type TransitionIdentityVenueStatusRow struct {
+	ID             uuid.UUID `json:"id"`
+	OrganizationID uuid.UUID `json:"organization_id"`
+	Name           string    `json:"name"`
+	Slug           string    `json:"slug"`
+	Address        string    `json:"address"`
+	Timezone       string    `json:"timezone"`
+	Status         string    `json:"status"`
+}
+
+// Conditional transition; no row means the venue is not in from_status.
+func (q *Queries) TransitionIdentityVenueStatus(ctx context.Context, arg TransitionIdentityVenueStatusParams) (TransitionIdentityVenueStatusRow, error) {
+	row := q.db.QueryRow(ctx, transitionIdentityVenueStatus, arg.ToStatus, arg.VenueID, arg.FromStatus)
+	var i TransitionIdentityVenueStatusRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.Name,
+		&i.Slug,
+		&i.Address,
+		&i.Timezone,
+		&i.Status,
+	)
+	return i, err
 }
 
 const updateIdentityVenue = `-- name: UpdateIdentityVenue :one

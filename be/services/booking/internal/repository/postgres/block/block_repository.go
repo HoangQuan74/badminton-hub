@@ -15,6 +15,7 @@ import (
 	blockDomain "github.com/kainguyen/badminton-hub/be/services/booking/internal/domain/block"
 	bookingException "github.com/kainguyen/badminton-hub/be/services/booking/internal/exception"
 	"github.com/kainguyen/badminton-hub/be/services/booking/internal/model"
+	postgresHelper "github.com/kainguyen/badminton-hub/be/services/booking/internal/repository/postgres/helper"
 	db "github.com/kainguyen/badminton-hub/be/services/booking/internal/storage/postgres/generated/sqlc"
 	"github.com/kainguyen/badminton-hub/be/services/booking/internal/storage/postgres/transaction"
 )
@@ -78,6 +79,9 @@ func (r *Repository) CreateBlock(ctx context.Context, params blockDomain.CreateB
 
 		if err := queries.LockCourtTimeline(ctx, courtID); err != nil {
 			return fmt.Errorf("lock court timeline: %w", err)
+		}
+		if err := postgresHelper.ExpireOverdueHoldsOnCourt(ctx, queries, courtID); err != nil {
+			return err
 		}
 		if err := queries.InsertCourtOccupancy(ctx, db.InsertCourtOccupancyParams{
 			ID:             blockID,

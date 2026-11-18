@@ -24,6 +24,7 @@ type PricingService interface {
 	QuoteTenantPrice(ctx context.Context, actor model.Actor, venueID string, input pricing.QuoteInput) (model.PriceQuote, error)
 	QuoteForCourt(ctx context.Context, input pricing.QuoteInput) (model.PriceQuote, error)
 	GetCourtPlacement(ctx context.Context, courtID string) (model.CourtPlacement, error)
+	ListPricedSlots(ctx context.Context, query pricing.SlotQuery) ([]model.VenueSlots, error)
 }
 
 type Authorizer interface {

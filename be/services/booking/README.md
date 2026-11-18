@@ -15,6 +15,17 @@ serializes writers so concurrent conflicts report `COURT_TIME_UNAVAILABLE`
 instead of deadlocking. New occupancy kinds must insert through the same lock
 and table.
 
+## Holds and bookings
+
+`booking.bookings` rows share their ID with a `court_occupancies` row
+(`kind = BOOKING`). A hold is `PENDING_PAYMENT` until `hold_expires_at`
+(`BOOKING_HOLD_TTL`, default 5m). The state machine lives in
+`internal/domain/booking/booking_state.go`; every change writes
+`booking_transitions`. Overdue holds on a court are expired lazily under the
+court lock and in batches by Cron (`ExpireHolds`); availability ignores overdue
+holds, so correctness never waits for Cron. Prices come from Catalog
+`QuotePrice` and are stored in `pricing_snapshot`.
+
 ## Dependencies and trust
 
 - Gateway → Booking: context signed with `BOOKING_GATEWAY_CONTEXT_SECRET`
@@ -24,6 +35,9 @@ and table.
   `BOOKING_CATALOG_CONTEXT_SECRET` (issuer `booking`). Booking resolves a
   court's venue, tenant and timezone from Catalog and never trusts IDs from
   callers. Catalog failures fail the request with `DEPENDENCY_UNAVAILABLE`.
+- Cron → Booking (`ExpireHolds`) and Payment → Booking (`GetPayableBooking`)
+  use their own signed contexts (`BOOKING_CRON_CONTEXT_SECRET`,
+  `BOOKING_PAYMENT_CONTEXT_SECRET`); they never act as users.
 - Create commands require an idempotency key scoped by actor and operation;
   `booking.idempotency_keys` stores the request hash and resulting resource.
 

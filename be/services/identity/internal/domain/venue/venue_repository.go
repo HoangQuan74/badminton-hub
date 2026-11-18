@@ -16,4 +16,9 @@ type VenueRepository interface {
 	CreateVenue(ctx context.Context, actorID string, input CreateVenueInput) (model.Venue, error)
 	UpdateVenue(ctx context.Context, actorID, venueID string, input UpdateVenueInput) (model.Venue, error)
 	ArchiveVenue(ctx context.Context, actorID, venueID string) (model.Venue, error)
+	// TransitionVenueStatus changes status only from fromStatus and records the
+	// review in the same transaction; ErrVenueStateConflict otherwise.
+	TransitionVenueStatus(ctx context.Context, actorID, venueID, fromStatus, toStatus, note string) (model.Venue, error)
+	ListVenuesByStatus(ctx context.Context, status string) ([]model.Venue, error)
+	SearchPublicVenues(ctx context.Context, query string) ([]model.Venue, error)
 }

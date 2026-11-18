@@ -24,6 +24,11 @@ var blockGRPCMapper = grpcError.NewErrorMapper(
 	grpcError.MatchError(ErrIdempotencyKeyReused, codes.FailedPrecondition, ErrIdempotencyKeyReused.Error()),
 	grpcError.MatchError(ErrDependencyUnavailable, codes.Unavailable, ErrDependencyUnavailable.Error()),
 	grpcError.MatchError(ErrCourtTimeUnavailable, codes.AlreadyExists, ErrCourtTimeUnavailable.Error()),
+	grpcError.MatchError(ErrBookingSlotUnavailable, codes.AlreadyExists, ErrBookingSlotUnavailable.Error()),
+	grpcError.MatchError(ErrPriceNotConfigured, codes.FailedPrecondition, ErrPriceNotConfigured.Error()),
+	grpcError.MatchError(ErrOutsideOperatingHours, codes.FailedPrecondition, ErrOutsideOperatingHours.Error()),
+	grpcError.MatchError(ErrInvalidSlotAlignment, codes.FailedPrecondition, ErrInvalidSlotAlignment.Error()),
+	grpcError.MatchError(ErrServiceCallerForbidden, codes.PermissionDenied, ErrServiceCallerForbidden.Error()),
 )
 
 var blockReasons = []struct {
@@ -34,6 +39,10 @@ var blockReasons = []struct {
 	{ErrIdempotencyKeyReused, "IDEMPOTENCY_KEY_REUSED"},
 	{ErrBlockAlreadyReleased, "BLOCK_ALREADY_RELEASED"},
 	{ErrDependencyUnavailable, "DEPENDENCY_UNAVAILABLE"},
+	{ErrBookingSlotUnavailable, "BOOKING_SLOT_UNAVAILABLE"},
+	{ErrPriceNotConfigured, "PRICE_NOT_CONFIGURED"},
+	{ErrOutsideOperatingHours, "OUTSIDE_OPERATING_HOURS"},
+	{ErrInvalidSlotAlignment, "INVALID_SLOT_ALIGNMENT"},
 }
 
 // MapBlockError converts domain errors to gRPC status with stable reasons and,

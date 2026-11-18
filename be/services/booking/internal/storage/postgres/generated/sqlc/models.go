@@ -11,6 +11,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type BookingBooking struct {
+	ID                     uuid.UUID
+	OrganizationID         uuid.UUID
+	VenueID                uuid.UUID
+	CourtID                uuid.UUID
+	CustomerID             pgtype.UUID
+	Source                 string
+	Status                 string
+	Timezone               string
+	LocalDate              pgtype.Date
+	StartMinute            int16
+	EndMinute              int16
+	StartsAt               time.Time
+	EndsAt                 time.Time
+	HoldExpiresAt          pgtype.Timestamptz
+	BaseAmountVnd          int64
+	DiscountAmountVnd      int64
+	PlatformFeeVnd         int64
+	VenueReceivableVnd     int64
+	TotalAmountVnd         int64
+	PricingSnapshot        []byte
+	CancellationPolicyCode string
+	CreatedBy              uuid.UUID
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+}
+
+type BookingBookingTransition struct {
+	ID         uuid.UUID
+	BookingID  uuid.UUID
+	FromStatus pgtype.Text
+	ToStatus   string
+	ActorType  string
+	ActorID    pgtype.UUID
+	Reason     string
+	CreatedAt  time.Time
+}
+
 type BookingCourtBlock struct {
 	ID          uuid.UUID
 	Reason      string

@@ -124,7 +124,14 @@ The single court timeline shared by blocks and bookings.
 - Written in the same transaction as the business change; published by the
   owning service's relay.
 
-### bookings
+### bookings (Booking)
+
+Implemented in Booking migration `000002`; the ID equals the
+`court_occupancies` row (`kind = BOOKING`). Fields below plus `timezone`,
+`local_date`, `start_minute`, `end_minute`, `pricing_snapshot` (rule lines and
+`pricing_version`) and `cancellation_policy_code`. `hold_expires_at` is set
+exactly while `PENDING_PAYMENT`.
+
 
 - `id`
 - `organization_id`
@@ -145,15 +152,16 @@ The single court timeline shared by blocks and bookings.
 - `created_by`
 - `created_at`, `updated_at`
 
-### booking_transitions
+### booking_transitions (Booking)
 
-- `id`
-- `booking_id`
-- `from_status`
-- `to_status`
-- `reason`
-- `actor_id`
-- `created_at`
+- `booking_id`, nullable `from_status` (creation), `to_status`
+- `actor_type`: `CUSTOMER`, `STAFF`, `SYSTEM` or `PAYMENT`; nullable `actor_id`
+- `reason`, `created_at`
+
+### venue_reviews (Identity)
+
+- `venue_id`, `actor_id`, `from_status`, `to_status`, `note`, `created_at`
+- Written for every submit (owner) and review (admin) decision.
 
 ### payments
 

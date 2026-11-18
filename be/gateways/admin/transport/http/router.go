@@ -41,6 +41,7 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 	handler.RegisterStaff(engine, staffClient)
 	handler.RegisterRole(engine, roleClient)
 	handler.RegisterTenant(engine, identityV1.NewIdentityTenantServiceClient(connection))
+	handler.RegisterVenueReview(engine, identityV1.NewIdentityVenueServiceClient(connection))
 	handler.RegisterPermission(engine, identityV1.NewIdentityPermissionServiceClient(connection))
 
 	engine.GET("/health", health)

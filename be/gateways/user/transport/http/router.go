@@ -67,6 +67,11 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 		JWTSecret:    dependencies.Config.JWTSecret,
 		Timeout:      dependencies.Config.DependencyTimeout,
 	}
+	bookings := handler.BookingDependencies{
+		Venues:    identityV1.NewIdentityVenueServiceClient(connection),
+		JWTSecret: dependencies.Config.JWTSecret,
+		Timeout:   dependencies.Config.DependencyTimeout,
+	}
 	if dependencies.Config.BookingContextSecret != "" {
 		// Non-blocking: the Gateway serves other routes while Booking is down.
 		bookingConnection, err := grpcClient.Dial(context.Background(), dependencies.Config.BookingGRPCTarget, grpcClient.Options{DialTimeout: dependencies.Config.DependencyTimeout, ServiceIdentity: platformService.UserGateway})
@@ -79,8 +84,11 @@ func New(dependencies Dependencies) (*gin.Engine, error) {
 		}
 		schedule.Blocks = bookingV1.NewBookingBlockServiceClient(bookingConnection)
 		schedule.BookingCodec = bookingCodec
+		bookings.Bookings = bookingV1.NewBookingServiceClient(bookingConnection)
+		bookings.BookingCodec = bookingCodec
 	}
 	handler.RegisterSchedule(engine, schedule)
+	handler.RegisterBooking(engine, bookings)
 
 	engine.GET("/health", health)
 	engine.GET("/ready", ready)

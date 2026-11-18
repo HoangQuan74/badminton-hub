@@ -67,6 +67,20 @@ func RegisterVenue(engine *gin.Engine, client identityV1.IdentityVenueServiceCli
 	group.POST("/:organization_id/venues", handler.CreateVenue)
 	group.PATCH("/venues/:venue_id", handler.UpdateVenue)
 	group.DELETE("/venues/:venue_id", handler.ArchiveVenue)
+	group.POST("/venues/:venue_id/submit", handler.SubmitVenue)
+}
+
+// SubmitVenue asks the platform admin to publish a DRAFT venue.
+func (h *VenueHandler) SubmitVenue(c *gin.Context) {
+	if h.client == nil {
+		exception.WriteGRPC(c, nil, exception.ErrGRPCIdentityUnavailable, http.StatusOK, exception.VenueErrors)
+		return
+	}
+	result, err := h.client.SubmitVenue(request.RPCContext(c, platformService.UserGateway), &identityV1.TenantSubmitVenueRequest{
+		AccessToken: request.BearerToken(c),
+		VenueId:     c.Param("venue_id"),
+	})
+	exception.WriteGRPC(c, result, err, http.StatusOK, exception.ErrorConfig{NotFoundCode: "VENUE_NOT_FOUND", FailedPreconditionCode: "VENUE_STATE_CONFLICT"})
 }
 
 func (h *VenueHandler) CreateVenue(c *gin.Context) {

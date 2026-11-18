@@ -96,3 +96,20 @@ type CourtPlacement struct {
 	Timezone            string
 	VenueStatus         string
 }
+
+type PricedSlot struct {
+	CourtID     string
+	CourtName   string
+	StartMinute int32
+	EndMinute   int32
+	StartsAt    time.Time
+	EndsAt      time.Time
+	TotalVND    int64
+}
+
+type VenueSlots struct {
+	VenueID   string
+	Timezone  string
+	LocalDate string
+	Slots     []PricedSlot
+}

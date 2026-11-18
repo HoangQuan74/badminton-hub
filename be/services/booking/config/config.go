@@ -17,8 +17,12 @@ type Config struct {
 	GatewayContextSecret string `env:"BOOKING_GATEWAY_CONTEXT_SECRET,required"`
 	// Signs Booking's service context for Catalog; Catalog verifies it with
 	// CATALOG_BOOKING_CONTEXT_SECRET.
-	CatalogContextSecret string `env:"BOOKING_CATALOG_CONTEXT_SECRET,required"`
-	CatalogGRPCTarget    string `env:"BOOKING_CATALOG_GRPC_TARGET,required"`
+	CatalogContextSecret string        `env:"BOOKING_CATALOG_CONTEXT_SECRET,required"`
+	CatalogGRPCTarget    string        `env:"BOOKING_CATALOG_GRPC_TARGET,required"`
+	HoldTTL              time.Duration `env:"BOOKING_HOLD_TTL" envDefault:"5m"`
+	// Optional service callers: Cron (ExpireHolds) and Payment (GetPayableBooking).
+	CronContextSecret    string `env:"BOOKING_CRON_CONTEXT_SECRET"`
+	PaymentContextSecret string `env:"BOOKING_PAYMENT_CONTEXT_SECRET"`
 }
 
 func Load() (Config, error) {
@@ -31,6 +35,14 @@ func Load() (Config, error) {
 	}
 	if cfg.GatewayContextSecret == cfg.CatalogContextSecret {
 		return Config{}, bookingException.ErrContextSecretReused
+	}
+	for _, optional := range []string{cfg.CronContextSecret, cfg.PaymentContextSecret} {
+		if optional != "" && (len(optional) < 32 || optional == cfg.GatewayContextSecret || optional == cfg.CatalogContextSecret) {
+			return Config{}, bookingException.ErrContextSecretReused
+		}
+	}
+	if cfg.HoldTTL < time.Minute || cfg.HoldTTL > 30*time.Minute {
+		return Config{}, bookingException.ErrHoldTTLInvalid
 	}
 	return cfg, nil
 }
